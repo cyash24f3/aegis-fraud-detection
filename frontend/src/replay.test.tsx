@@ -104,3 +104,22 @@ it("distinguishes exact queues from thresholds on the real study", async () => {
   fireEvent.click(screen.getByRole("button", { name: "1%" }));
   expect(screen.getByText(/sends 1,163/)).toBeTruthy();
 });
+
+it("keeps the weekly buckets aligned with the final event while excluding future rows", () => {
+  const last = 691178;
+  const first = last - 7 * 86400 + 1;
+  const rows = [
+    { ...tx, ts: first + 7 * 3600 - 1 },
+    { ...tx, ts: first + 7 * 3600 },
+    { ...tx, ts: last },
+  ];
+  const early = replayWindow(rows.slice(0, 1), 168, last);
+  expect(early.end).toBe(rows[0].ts);
+  expect(early.series[0]).toMatchObject({ ts: first, count: 1 });
+  expect(early.series[1].count).toBe(0);
+  const completed = replayWindow(rows, 168, last);
+  expect(completed.series[0].count).toBe(1);
+  expect(completed.series[1].count).toBe(1);
+  expect(completed.series[23].count).toBe(1);
+  expect(completed).toEqual(replayWindow(rows, 168));
+});

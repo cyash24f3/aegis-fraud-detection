@@ -60,7 +60,9 @@ function App() {
           .slice(0, replay.cursor)
           .map((tx) => applyPolicy(tx, cutoff))
       : undefined;
-  const overview = visible ? replayWindow(visible, Number(hours)) : snapshot;
+  const overview = visible
+    ? replayWindow(visible, Number(hours), replay.events.at(-1)?.ts)
+    : snapshot;
   const inspect = (id: string) => {
     play(false);
     open(id);

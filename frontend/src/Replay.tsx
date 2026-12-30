@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { Pause, Play, RotateCcw, X } from "lucide-react";
 import { Bucket, Tx, clock, day, num, pct, request } from "./data";
 
-export function replayWindow(rows: Tx[], hours: number) {
+export function replayWindow(rows: Tx[], hours: number, finalTime?: number) {
   const end = rows[rows.length - 1].ts;
   const step = hours * 150;
-  // Anchor the week at the first synthetic day until the window fills.
-  const start =
-    hours === 168 ? Math.max(86400, end - 24 * step + 1) : end - 24 * step + 1;
+  // Keep the full-week axis fixed while events fill the same buckets as the API.
+  const axisEnd = hours === 168 && finalTime !== undefined ? finalTime : end;
+  const start = axisEnd - 24 * step + 1;
   const series: Bucket[] = Array.from({ length: 24 }, (_, i) => ({
     ts: start + i * step,
     count: 0,
