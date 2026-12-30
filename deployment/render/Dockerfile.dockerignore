@@ -9,3 +9,6 @@ frontend/dist
 deployment/*
 !deployment/render/
 !deployment/render/**
+!reports/
+reports/*
+!reports/capacity.json

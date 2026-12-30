@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { expect, it, vi, afterEach } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { Replay, replayWindow, useReplay } from "./Replay";
+import { Capacity } from "./Capacity";
+import { applyPolicy, type Tx } from "./data";
+import { readFileSync } from "node:fs";
+
+const tx: Tx = {
+  id: "1",
+  version: "v1",
+  network: "visa",
+  product: "W",
+  amount: 30,
+  ts: 86000,
+  risk: 0.08,
+  decision: "Review",
+};
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it("keeps only visible events, includes the left boundary, and recomputes decisions", () => {
+  const rows = [tx, { ...tx, ts: 86001 }, { ...tx, ts: 89600, risk: 0.15 }];
+  const { series } = replayWindow(
+    rows.map((x) => applyPolicy(x, 0.15)),
+    1,
+  );
+  expect(series[0]).toMatchObject({
+    count: 1,
+    risk: 0.08,
+    review: 0,
+    amount: 30,
+  });
+  expect(series[23]).toMatchObject({ count: 1, high: 1, review: 1 });
+  expect(series.reduce((sum, x) => sum + x.count, 0)).toBe(2);
+  expect(tx.decision).toBe("Review");
+});
+
+it("plays a bounded stream, pauses, seeks, changes policy and exits", async () => {
+  vi.useFakeTimers();
+  const rows = Array.from({ length: 30 }, (_, i) => ({
+    ...tx,
+    id: String(i),
+    ts: tx.ts + i,
+  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(rows))),
+  );
+  function Harness() {
+    const r = useReplay();
+    return <Replay replay={r} cutoffs={{ "5": 0.13 }} clear={() => {}} />;
+  }
+  render(<Harness />);
+  await act(async () => {
+    fireEvent.click(screen.getByText("Start replay"));
+  });
+  expect(screen.getByText("1 / 30")).toBeTruthy();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(screen.getByText("26 / 30")).toBeTruthy();
+  fireEvent.click(screen.getByText("Pause"));
+  act(() => vi.advanceTimersByTime(3000));
+  expect(screen.getByText("26 / 30")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Review target"), {
+    target: { value: "5" },
+  });
+  expect(screen.getByText(/Simulation/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Replay position"), {
+    target: { value: "12" },
+  });
+  fireEvent.change(screen.getByLabelText("Replay speed"), {
+    target: { value: "100" },
+  });
+  expect(screen.getByText("12 / 30")).toBeTruthy();
+  fireEvent.click(screen.getByText("Resume"));
+  act(() => vi.advanceTimersByTime(2000));
+  expect(screen.getByText("30 / 30")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Rewind"));
+  expect(screen.getByText("1 / 30")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Exit replay"));
+  expect(screen.getByText("Start replay")).toBeTruthy();
+});
+
+it("distinguishes exact queues from thresholds on the real study", async () => {
+  const json = readFileSync("../reports/capacity.json", "utf8");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(json)),
+  );
+  render(<Capacity />);
+  await screen.findByText("Precision@K");
+  expect(screen.getByText(/sends 4,429/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Fixed threshold" }));
+  expect(screen.getByText(/sends 5,438/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "1%" }));
+  expect(screen.getByText(/sends 1,163/)).toBeTruthy();
+});

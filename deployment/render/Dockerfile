@@ -15,6 +15,7 @@ COPY fraud/ fraud/
 COPY deployment/render/ deployment/render/
 RUN python -m fraud.demo seed
 COPY --from=dashboard /ui/dist frontend/dist
+COPY reports/capacity.json reports/capacity.json
 USER 1000:1000
 EXPOSE 10000
 CMD ["sh","-c","exec uvicorn fraud.api:app --host 0.0.0.0 --port ${PORT:-10000} --limit-concurrency 48 --no-access-log"]

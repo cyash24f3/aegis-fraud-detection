@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from sqlalchemy import select
@@ -13,7 +15,7 @@ from sqlalchemy import select
 from .features import COLUMNS, Transaction
 from .model import Scorer, active
 from .monitor import watch
-from .store import Conflict, Store, c, detail, events
+from .store import Conflict, Store, c, detail, events, summary
 
 LATENCY = Histogram(
     "risk_score_seconds",
@@ -34,6 +36,11 @@ async def lifespan(app):
         app.state.drift = json.loads((RELEASE / "drift.json").read_text())
         app.state.store = Store(f"sqlite:///file:{RELEASE}/examples.db?mode=ro&immutable=1&uri=true")
         try:
+            with app.state.store.db.connect() as conn:
+                rows = conn.execute(select(*summary).order_by(c.ts, c.id)).mappings()
+                app.state.replay = json.dumps(
+                    [dict(row) for row in rows], separators=(",", ":")
+                ).encode()
             yield
         finally:
             app.state.store.db.dispose()
@@ -51,6 +58,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Aegis Risk", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=4096, compresslevel=3)
 
 
 def model():
@@ -84,6 +92,14 @@ def score(tx: Transaction):
         raise HTTPException(409, str(e)) from e
 
 
+@app.get("/api/replay")
+def replay():
+    if not app.state.demo:
+        raise HTTPException(404)
+    # The public ledger is immutable. Never export a connected scoring database.
+    return Response(app.state.replay, media_type="application/json")
+
+
 @app.get("/api/overview")
 def overview(hours: Literal["1", "24", "168"] = "24"):
     return app.state.store.overview(int(hours))
@@ -108,6 +124,11 @@ def transaction(event_id: str):
     if not row:
         raise HTTPException(404, "Transaction not found")
     return detail(row)
+
+
+@app.get("/api/capacity")
+def capacity():
+    return FileResponse("reports/capacity.json")
 
 
 @app.get("/api/model")

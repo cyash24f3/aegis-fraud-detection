@@ -3,12 +3,26 @@ name = "sentinel-risk"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "pandas>=2.2,<3", "polars>=1.26,<2", "pyarrow>=18,<22", "numpy>=2,<2.3",
-  "scikit-learn>=1.6,<1.8", "lightgbm>=4.6,<5", "xgboost>=3.0,<3.2",
-  "torch>=2.7,<2.10", "shap>=0.48,<0.51", "mlflow>=3.2,<3.10",
-  "fastapi>=0.116,<0.130", "uvicorn[standard]>=0.34", "sqlalchemy>=2,<2.1",
-  "psycopg[binary]>=3.2", "redis>=5,<7", "confluent-kafka>=2.8,<3",
-  "evidently>=0.7.10,<0.8", "prometheus-client>=0.21", "httpx>=0.28",
+  "pandas>=2.2,<3",
+  "polars>=1.26,<2",
+  "pyarrow>=18,<22",
+  "numpy>=2,<2.3",
+  "scikit-learn>=1.6,<1.8",
+  "lightgbm>=4.6,<5",
+  "xgboost>=3.0,<3.2",
+  "torch>=2.7,<2.10",
+  "shap>=0.48,<0.51",
+  "mlflow>=3.2,<3.10",
+  "fastapi>=0.116,<0.130",
+  "uvicorn[standard]>=0.34",
+  "sqlalchemy>=2,<2.1",
+  "psycopg[binary]>=3.2",
+  "redis>=5,<7",
+  "confluent-kafka>=2.8,<3",
+  "evidently>=0.7.10,<0.8",
+  "prometheus-client>=0.21",
+  "httpx>=0.28",
+  "catboost>=1.2.8,<2",
 ]
 [dependency-groups]
 dev = ["pytest>=8","ruff>=0.12"]

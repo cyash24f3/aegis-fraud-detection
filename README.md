@@ -2,7 +2,11 @@
 
 A transaction arrives through Redpanda or HTTP. FastAPI builds point-in-time features, estimates fraud probability, returns an approve or review recommendation and stores its explanation. The React dashboard shows the resulting ledger, risk distribution, model comparisons and drift. No payment is executed.
 
+[Live dashboard](https://cyash24f3-aegis.onrender.com) · [Review capacity study](https://cyash24f3-aegis.onrender.com/#models) · [API](https://cyash24f3-aegis.onrender.com/docs) · [CI](https://github.com/cyash24f3/aegis-fraud-detection/actions/workflows/ci.yml)
+
 ## Render demo
+
+Choose **Start replay** on Overview. Set the speed from 1 to 100 transactions per second, drag the timeline or pause on a spike. Selecting a chart interval or opening an explanation pauses playback. Change **Review target** to see how the validation thresholds affect the chart, ledger, details and preview decisions in this browser. Exit replay to restore the original policy. Playback uses a single download of synthetic scores. Redpanda and the monitoring worker run in the local stack.
 
 [Deploy to Render](https://render.com/deploy?repo=https://github.com/cyash24f3/aegis-fraud-detection) uses [render.yaml](render.yaml) to create a single free Docker web service in Singapore. For private repositories, give the [Render GitHub app](https://github.com/apps/render/installations/new) access to the repository first. To update an existing service, deploy the new commit from its dashboard.
 
@@ -69,6 +73,38 @@ The full-feature boosted trees support native TreeSHAP and are eligible for serv
 The threshold scan handles tied scores and considers approving everything. With illustrative costs of 5 units per false alarm and 100 per missed fraud, the selected XGBoost cutoff was **5.2443%**. It flagged 18,881 payments including 1,873 frauds and missed 1,210. Roughly nine out of ten reviews were false alarms. Review capacity, actual fraud losses and delayed outcomes need validation before operational use. Dashboard risk bands use 2% and 10% for visualization independently of the decision cutoff.
 
 The [SHAP summary](reports/shap.png) shows a 64-row holdout sample. Training checks native contributions against SHAP TreeExplainer and compares serving probabilities to offline predictions. Contributions add to the raw margin with the base value. A sigmoid calibration step maps that margin to probability. These associations do not establish causation.
+
+## What can an analyst team review?
+
+The original XGBoost policy has **9.92% precision** and reviews 21.31% of transactions. For a fixed queue, rank the 88,581 holdout events by score, break ties by time then transaction ID, and take the first floor(N × budget). Precision@K measures frauds per review. Recall@K measures the share of all 3,083 frauds in that queue.
+
+| Queue | K | Precision@K | Recall@K | False alarms | Missed fraud | Cost |
+|---|---:|---:|---:|---:|---:|---:|
+| 1% | 885 | 32.88% | 9.44% | 594 | 2,792 | 282,170 |
+| 2% | 1,771 | 27.72% | 15.93% | 1,280 | 2,592 | 265,600 |
+| 5% | 4,429 | 19.98% | 28.71% | 3,544 | 2,198 | 237,520 |
+| 10% | 8,858 | 14.26% | 40.97% | 7,595 | 1,820 | 219,975 |
+
+**Online decisions** require a different rule. We minimize 5 × FP + 100 × FN over distinct validation cutoffs that fit the review limit, including approve-all. A tie group stays together. At a 5% validation budget the XGBoost cutoff is 12.85%. Applied unchanged, it reviews 5,438 test events (6.14%), yields 18.08% precision and 31.88% recall, and costs 232,275. A static threshold cannot guarantee a hard cap. Top K assumes a complete batch. Neither estimates per-shift queue delays.
+
+### Model selection experiment
+
+Run `make study` to reproduce the [seven-candidate comparison](reports/capacity.json) and MLflow experiment `ieee-cis-capacity`. It uses the same chronological splits and calibration procedure. The additional features measure counts over five minutes and six hours, hourly spend, daily amount mean, maximum and dispersion, distinct amounts, age of the oldest event in the window, and whether the purchase exceeds the previous maximum. Each uses strictly prior events within 24 hours. The search compares the original trees, matched fits with the new features, two regularized 350-tree configurations and CatBoost. The extra features and CatBoost are experimental. The deployed schema remains at 24 features.
+
+| Validation rule | Winner | Validation AP | Validation cost | Holdout AP | Holdout cost |
+|---|---|---:|---:|---:|---:|
+| Highest AP | CatBoost | .1940 | 126,715 | .1360 | 201,855 |
+| Lowest cost | Tuned XGBoost | .1875 | 124,230 | .1372 | 204,535 |
+| Original XGBoost | XGBoost | .1898 | 126,125 | .1564 | 206,040 |
+| Original LightGBM | LightGBM | .1868 | 126,580 | .1553 | 200,340 |
+
+The first two decisions diverge even though both use the unconstrained cost threshold for each candidate. Baseline LightGBM costs 5,700 less than baseline XGBoost on the holdout, but costs 455 more on validation. New features lowered holdout AP for both matched fits. This follow-up reuses a previously inspected holdout, so the comparisons are exploratory. Evaluate on a later untouched window before promotion.
+
+For a deployable model, `OMP_NUM_THREADS=1 MPLBACKEND=Agg uv run python -m fraud.train --objective cost --review-budget 5` selects between baseline XGBoost and LightGBM by constrained validation cost. This chose LightGBM (149,965 versus 151,870) and reviewed 5,129 holdout payments at 19.34% precision and 32.18% recall. Omit the budget for unconstrained thresholds. The default objective is validation AP. Training leaves the active pointer unchanged unless you pass `--activate`. The dashboard study is a recorded experiment separate from the active version.
+
+## Automated verification
+
+GitHub Actions runs the frontend tests and production build plus backend lint, tests and Compose validation on pushes to main and pull requests. It uses small local fixtures and the exported scorer, without downloading the dataset. Run `make test` for local checks and `make integration` for Docker tests. The latter starts an isolated project with PostgreSQL, Redis and Redpanda and needs loopback port 19092 free. It pauses Redis during concurrent duplicate submissions, checks cache recovery, then injects an HTTP 503 after a database commit. A restarted consumer must replay the event once without duplicating the decision, deliver an invalid message to the dead-letter topic, and commit the correct offset. Other tests compare offline and online features and exercise rollback through a running API.
 
 ## Scoring, reliability and observability
 

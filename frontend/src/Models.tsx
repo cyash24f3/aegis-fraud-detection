@@ -1,3 +1,4 @@
+import { Capacity } from "./Capacity";
 import {
   CartesianGrid,
   Line,
@@ -19,10 +20,17 @@ export function Models({ model: m }: { model: Model }) {
           {m.model} · {m.version}
         </h2>
         <p>
-          Selected by validation average precision among the full-feature
-          boosted trees. Review begins at {pct(m.threshold)} probability,
-          minimizing validation cost at {m.fp_cost} units per false alarm and{" "}
-          {m.fn_cost} per missed fraud.
+          Selected by{" "}
+          {m.objective === "cost"
+            ? "validation cost"
+            : "validation average precision"}{" "}
+          between the two baseline boosted trees. Review begins at{" "}
+          {pct(m.threshold)} probability, minimizing validation cost at{" "}
+          {m.fp_cost} units per false alarm and {m.fn_cost} per missed fraud
+          {m.review_budget
+            ? " with a " + m.review_budget + "% validation review limit"
+            : ""}
+          .
         </p>
         <div className="splits">
           {Object.entries(m.splits).map(([k, s]) => (
@@ -34,6 +42,7 @@ export function Models({ model: m }: { model: Model }) {
           ))}
         </div>
       </article>
+      <Capacity />
       <article className="table">
         <div className="tableHead">
           <h2>Model comparison</h2>Holdout of {num(test.rows)} events · PR-AUC

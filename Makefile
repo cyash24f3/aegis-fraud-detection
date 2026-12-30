@@ -1,7 +1,7 @@
 export OMP_NUM_THREADS := 1
 export MPLBACKEND := Agg
 
-.PHONY: setup data train demo local stack stream test stop
+.PHONY: setup data train demo local stack stream test stop study integration
 
 setup:
 	uv sync --frozen
@@ -9,6 +9,12 @@ setup:
 
 data:
 	uv run --frozen python -m fraud.download
+
+study: data
+	uv run --frozen python -m fraud.study
+
+integration:
+	uv run --frozen python -m pytest -q tests/test_services.py --services
 
 train: data
 	uv run --frozen python -m fraud.train --activate

@@ -15,6 +15,7 @@ import {
   clock,
   day,
   Detail,
+  applyPolicy,
   dollars,
   network,
   num,
@@ -35,6 +36,7 @@ function Decision({ tx }: { tx: Tx }) {
 
 export function Transactions({
   recent,
+  replay,
   start,
   end,
   clear,
@@ -42,6 +44,7 @@ export function Transactions({
   inspect,
 }: {
   recent: boolean;
+  replay?: Tx[];
   end?: number;
   clear: () => void;
   start: number;
@@ -52,11 +55,25 @@ export function Transactions({
     [filter, set] = useState(""),
     [offset, move] = useState(0);
   const limit = recent ? 6 : 15;
-  useEffect(() => move(0), [end]);
-  const { data, error } = useApi<{ rows: Tx[]; total: number }>(
-    `transactions?start=${start}${end === undefined ? "" : "&end=" + end}&limit=${limit}&q=${encodeURIComponent(query)}&decision=${filter}&offset=${offset}`,
+  useEffect(() => move(0), [end, replay?.length]);
+  const { data: remote, error } = useApi<{ rows: Tx[]; total: number }>(
+    replay
+      ? null
+      : `transactions?start=${start}${end === undefined ? "" : "&end=" + end}&limit=${limit}&q=${encodeURIComponent(query)}&decision=${filter}&offset=${offset}`,
     tick,
   );
+  const matches = replay
+    ?.filter(
+      (tx) =>
+        tx.ts >= start &&
+        (end === undefined || tx.ts <= end) &&
+        (!filter || tx.decision === filter) &&
+        tx.id.toLowerCase().includes(query.toLowerCase()),
+    )
+    .reverse();
+  const data = matches
+    ? { rows: matches.slice(offset, offset + limit), total: matches.length }
+    : remote;
   return (
     <article className="table ledger">
       <div className="row spread tableHead">
@@ -245,12 +262,14 @@ export function Transactions({
 }
 
 export function Drawer({
+  cutoff,
   demo,
   id,
   now,
   close,
   scored,
 }: {
+  cutoff?: number;
   demo?: boolean;
   id: string;
   now: number;
@@ -264,7 +283,8 @@ export function Drawer({
   const [result, set] = useState<Detail>(),
     [busy, wait] = useState(false),
     [failure, fail] = useState("");
-  const tx = id ? data : result;
+  const original = id ? data : result;
+  const tx = original && applyPolicy(original, cutoff);
   const values = Object.entries(tx?.contributions || {}).sort(
     (a, b) => Math.abs(b[1]) - Math.abs(a[1]),
   );
@@ -321,7 +341,10 @@ export function Drawer({
             <div className="result">
               <Decision tx={tx} />
               <strong>{pct(tx.risk)}</strong>Calibrated fraud probability
-              <p>Review at {pct(tx.threshold)} or higher</p>
+              <p>
+                {cutoff !== undefined ? "Simulated review" : "Review"} at{" "}
+                {pct(tx.threshold)} or higher
+              </p>
             </div>
             <dl>
               {Object.entries({

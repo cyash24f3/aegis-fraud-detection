@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowUpRight, Plus, Database, BookOpen } from "lucide-react";
-import { Bucket, clock, day, Model, useApi } from "./data";
+import { Bucket, clock, day, Model, useApi, applyPolicy } from "./data";
+import { Replay, replayWindow, useReplay } from "./Replay";
 import { Overview } from "./Overview";
 import { Drawer, Transactions } from "./Transactions";
 import { Models, Monitoring } from "./Models";
@@ -21,10 +22,13 @@ function App() {
     [hours, range] = useState("24"),
     [tick, refresh] = useState(0),
     [drawer, open] = useState<string | null>(null);
+  const replay = useReplay();
+  const { play } = replay;
   const [interval, pin] = useState<number | null>(null);
   useEffect(() => {
     const navigate = () => {
       goto(pageIndex());
+      play(false);
       open(null);
       pin(null);
       window.scrollTo(0, 0);
@@ -40,12 +44,27 @@ function App() {
       removeEventListener("keydown", escape);
       clearInterval(timer);
     };
-  }, []);
-  const { data: overview, error } = useApi<{ series: Bucket[]; end: number }>(
+  }, [play]);
+  const { data: snapshot, error } = useApi<{ series: Bucket[]; end: number }>(
     "overview?hours=" + hours,
     tick,
   );
   const report = useApi<Model>("model", tick);
+  const cutoff =
+    page <= 1 && replay.cursor
+      ? report.data?.cutoffs?.[replay.budget]
+      : undefined;
+  const visible =
+    page <= 1 && replay.cursor
+      ? replay.events
+          .slice(0, replay.cursor)
+          .map((tx) => applyPolicy(tx, cutoff))
+      : undefined;
+  const overview = visible ? replayWindow(visible, Number(hours)) : snapshot;
+  const inspect = (id: string) => {
+    play(false);
+    open(id);
+  };
   const ready = overview && report.data && !error && !report.error;
   const step = Number(hours) * 150;
   return (
@@ -126,7 +145,7 @@ function App() {
             <button
               className="primary"
               disabled={!ready}
-              onClick={() => open("")}
+              onClick={() => inspect("")}
             >
               <Plus size={17} />
               Score transaction
@@ -138,29 +157,41 @@ function App() {
         )}
         {overview && report.data && (
           <>
+            {page <= 1 && report.data.demo && (page === 0 || visible) && (
+              <Replay
+                cutoffs={report.data.cutoffs}
+                replay={replay}
+                clear={() => pin(null)}
+              />
+            )}
             {page === 0 && (
               <Overview
                 series={overview.series}
                 hours={hours}
                 pinned={interval}
-                pin={pin}
+                pin={(ts) => {
+                  play(false);
+                  pin(ts);
+                }}
               />
             )}
             {page <= 1 && (
               <Transactions
-                key={page}
+                key={page + "-" + replay.budget}
                 recent={page === 0}
                 start={page === 0 ? (interval ?? overview.series[0].ts) : 0}
                 end={interval === null ? undefined : interval + step - 1}
                 clear={() => pin(null)}
                 tick={tick}
-                inspect={open}
+                replay={visible}
+                inspect={inspect}
               />
             )}
             {page === 2 && <Models model={report.data} />}
             {page === 3 && <Monitoring tick={tick} demo={report.data.demo} />}
             {drawer !== null && (
               <Drawer
+                cutoff={cutoff}
                 demo={report.data.demo}
                 id={drawer}
                 now={overview.end}

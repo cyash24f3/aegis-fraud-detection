@@ -108,7 +108,37 @@ def test_rollback(tmp_path, monkeypatch):
     assert model.active() == "v1"
 
 
-@pytest.mark.skipif(not (model.ROOT / "active").exists(), reason="Run training for integration test")
+@pytest.fixture
+def versions(tmp_path, monkeypatch):
+    import json
+
+    import joblib
+    from xgboost import XGBClassifier
+
+    from fraud import registry
+    from fraud.features import COLUMNS
+
+    monkeypatch.setattr(model, "ROOT", tmp_path)
+    monkeypatch.setattr(registry, "ROOT", tmp_path)
+    monkeypatch.delenv("AEGIS_PUBLIC_DEMO", raising=False)
+    train = np.zeros((16, len(COLUMNS)), dtype=np.float32)
+    train[:, 0] = np.arange(16)
+    for i, name in enumerate(("first", "second")):
+        folder = tmp_path / name
+        folder.mkdir()
+        clf = XGBClassifier(n_estimators=3, n_jobs=1).fit(train, (train[:, 0] >= 8).astype(int) ^ i)
+        joblib.dump(
+            {"columns": COLUMNS, "model": clf, "calibration": (1.0, 0.0)}, folder / "bundle.joblib"
+        )
+        (folder / "report.json").write_text(
+            json.dumps({"model": "XGBoost", "version": name, "threshold": 0.5})
+        )
+        (folder / "shap.png").touch()
+        (folder / "reference.parquet").touch()
+    registry.promote("first")
+
+
+@pytest.mark.usefixtures("versions")
 def test_api(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
@@ -117,6 +147,7 @@ def test_api(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/test.db")
     monkeypatch.delenv("REDIS_URL", raising=False)
     with TestClient(app) as client:
+        assert client.get("/api/replay").status_code == 404
         r = client.post("/api/score", json=TX)
         assert r.status_code == 200
         assert client.get("/api/transactions/one").json() == r.json()
@@ -147,6 +178,8 @@ def test_public_demo(tmp_path, monkeypatch):
     db.db.dispose()
     with TestClient(app) as client:
         assert client.get("/api/model").json()["demo"]
+        assert client.get("/api/replay").json() == client.get("/api/transactions").json()["rows"]
+        assert client.get("/api/capacity").json()["test_rows"] == 88581
         assert client.get("/api/drift").json()["state"] == "Ready"
         assert client.get("/metrics").status_code == 404
         tx = dict(TX, id="preview", ts=DAY + 1)
@@ -159,3 +192,90 @@ def test_public_demo(tmp_path, monkeypatch):
             original = model.Scorer(exported.version)
             expected = original.score(res.json()["features"])
             assert res.json()["risk"] == pytest.approx(expected["risk"])
+
+
+@pytest.mark.usefixtures("versions")
+def test_live_rollback(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from fraud.api import app
+    from fraud.registry import promote
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/rollback.db")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    with TestClient(app) as client:
+        first = client.post("/api/score", json=TX).json()
+        promote("second")
+        second = client.post("/api/score", json=dict(TX, id="two")).json()
+        assert second["version"] == "second" and second["risk"] != first["risk"]
+        promote("first")
+        restored = client.post("/api/score", json=dict(TX, id="three")).json()
+        assert restored["version"] == "first" and restored["risk"] == first["risk"]
+        assert client.get("/api/transactions/two").json() == second
+
+
+def test_feature_parity(tmp_path):
+    rows = [
+        dict(TX, ts=t, id=str(i), entity=e, amount=float(5 + i))
+        for i, (t, e) in enumerate(
+            [(0, "a"), (1, "b"), (300, "a"), (300, "a"), (3600, "a"), (DAY, "a"), (DAY + 1, "a")]
+        )
+    ]
+    frame = pl.DataFrame([dict(tx, label=i % 2) for i, tx in enumerate(rows)])
+    expected = matrix(frame)
+    extended = matrix(frame, extended=True)
+    np.testing.assert_array_equal(expected, extended[:, : expected.shape[1]])
+    db = Store(f"sqlite:///{tmp_path}/parity.db")
+    for i, tx in enumerate(rows):
+        preview = db.preview(tx, Stub())
+        saved, _ = db.score(tx, Stub())
+        np.testing.assert_allclose(saved["features"], expected[i], rtol=1e-6)
+        assert preview == saved
+        past = [(r["ts"], r["amount"]) for r in rows[:i] if r["entity"] == tx["entity"]]
+        np.testing.assert_allclose(extended[i], vector(tx, past, extended=True), rtol=1e-6)
+    assert extended[2, -9:].tolist() == extended[3, -9:].tolist()
+    assert extended[2, -9:].tolist() == [1, 1, 5, 5, 5, 0, 1, 5, 1]
+    np.testing.assert_array_equal(
+        extended, matrix(frame.with_columns(label=1 - pl.col("label")), extended=True)
+    )
+
+
+def test_capacity_and_ties():
+    from fraud.evaluation import top_k
+
+    y = np.array([1, 0, 1, 1, 0])
+    p = np.array([0.9, 0.8, 0.8, 0.7, 0.6])
+    assert top_k(y, p, 2, 5, 100)["precision"] == 0.5
+    assert top_k(y, p, 2, 5, 100)["recall"] == 1 / 3
+    assert top_k(y, p, 0, 5, 100)["reviewed"] == 0
+    for k in range(6):
+        t = optimal(y, p, 5, 100, capacity=k)
+        assert int((p >= t).sum()) <= k
+
+        def cost(q):
+            return 5 * ((p >= q) & (y == 0)).sum() + 100 * ((p < q) & (y == 1)).sum()
+
+        assert cost(t) == min(cost(q) for q in [*p, 1] if (p >= q).sum() <= k)
+    with pytest.raises(ValueError):
+        optimal(y, p, 5, 100, capacity=-1)
+
+
+def test_review_study():
+    import json
+    from pathlib import Path
+
+    from fraud.study import evaluate, select, validate
+
+    report = json.loads(Path("reports/capacity.json").read_text())
+    assert report["selected"] == select({n: r["validation"] for n, r in report["models"].items()})
+    for candidate in report["models"].values():
+        for b, policy in candidate["validation"]["budgets"].items():
+            assert policy["online"]["reviewed"] <= report["validation_rows"] * int(b) // 100
+            queue = candidate["test"]["budgets"][b]["queue"]
+            assert queue["reviewed"] == report["test_rows"] * int(b) // 100
+            assert queue["tp"] + queue["fn"] == report["test_frauds"]
+    y = np.array([0, 1] * 50)
+    fitted = validate(y, np.arange(100) / 100)
+    shifted = evaluate(y, np.full(100, 0.999), fitted)
+    assert shifted["budgets"]["5"]["queue"]["reviewed"] == 5
+    assert shifted["budgets"]["5"]["online"]["reviewed"] == 100

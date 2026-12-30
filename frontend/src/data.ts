@@ -38,6 +38,9 @@ export interface Score {
 }
 export interface Model {
   demo?: boolean;
+  objective?: string;
+  review_budget?: number;
+  cutoffs?: Record<string, number>;
   model: string;
   version: string;
   threshold: number;
@@ -76,10 +79,11 @@ export async function request<T>(path: string, body?: object): Promise<T> {
   }
   return r.json();
 }
-export function useApi<T>(path: string, tick: number) {
+export function useApi<T>(path: string | null, tick: number) {
   const [data, set] = useState<T>(),
     [error, fail] = useState("");
   useEffect(() => {
+    if (path === null) return;
     let current = true;
     request<T>(path)
       .then((x) => {
@@ -111,3 +115,12 @@ export const clock = (ts: number) =>
 export const day = (ts: number) => "Day " + Math.floor(ts / 86400);
 export const network = (name: string) =>
   name.replace(/\b\w/g, (v) => v.toUpperCase());
+
+export function applyPolicy<T extends Tx>(tx: T, cutoff?: number): T {
+  if (cutoff === undefined) return tx;
+  return {
+    ...tx,
+    threshold: cutoff,
+    decision: tx.risk >= cutoff ? "Review" : "Approve",
+  };
+}

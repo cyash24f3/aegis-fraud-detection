@@ -28,6 +28,18 @@ BASE = [
 ]
 HISTORY = ["count_1h", "count_24h", "spend_24h", "gap_minutes", "amount_ratio", "repeat_amount"]
 COLUMNS = BASE + HISTORY
+BEHAVIOR = [
+    "count_5m",
+    "count_6h",
+    "spend_1h",
+    "mean_24h",
+    "max_24h",
+    "amount_std_24h",
+    "unique_amounts_24h",
+    "age_minutes",
+    "above_prior_max",
+]
+EXTENDED = COLUMNS + BEHAVIOR
 
 
 class Transaction(BaseModel):
@@ -78,14 +90,14 @@ def read_data(path=DATA):
     )
 
 
-def vector(tx, past):
+def vector(tx, past, *, extended=False):
     """past is ordered by event time. Include [ts - 24h, ts), excluding ties."""
     t, amt = tx["ts"], tx["amount"]
     angle = 2 * math.pi * (t % DAY) / DAY
     prior = [(s, a) for s, a in past if t - DAY <= s < t]
     n = len(prior)
     spend = sum(a for _, a in prior)
-    return [
+    features = [
         amt,
         round(amt % 1, 4),
         math.sin(angle),
@@ -105,15 +117,34 @@ def vector(tx, past):
         sum(a == amt for _, a in prior),
     ]
 
+    if extended:
+        amounts = [a for _, a in prior]
+        mean = spend / n if n else 0
+        peak = max(amounts, default=0)
+        features.extend(
+            [
+                sum(s >= t - 300 for s, _ in prior),
+                sum(s >= t - 21600 for s, _ in prior),
+                sum(a for s, a in prior if s >= t - 3600),
+                mean,
+                peak,
+                math.sqrt(sum((a - mean) ** 2 for a in amounts) / n) if n else 0,
+                len(set(amounts)),
+                (t - prior[0][0]) / 60 if n else -1,
+                bool(n and amt > peak),
+            ]
+        )
+    return features
 
-def matrix(frame):
+
+def matrix(frame, *, extended=False):
     history = defaultdict(deque)
-    x = np.empty((len(frame), len(COLUMNS)), dtype=np.float32)
+    x = np.empty((len(frame), len(EXTENDED if extended else COLUMNS)), dtype=np.float32)
     for i, tx in enumerate(frame.drop("label").iter_rows(named=True)):
         q = history[tx["entity"]]
         while q and q[0][0] < tx["ts"] - DAY:
             q.popleft()
-        x[i] = vector(tx, q)
+        x[i] = vector(tx, q, extended=extended)
         q.append((tx["ts"], tx["amount"]))
     return x
 

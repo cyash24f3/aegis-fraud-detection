@@ -24,7 +24,7 @@ from .features import BASE, COLUMNS, DATA, boundaries, matrix, read_data
 from .model import ROOT, Scorer, activate, logits
 
 
-def train(fp, fn, promote):
+def train(fp, fn, promote, review_budget=None, objective="ap"):
     if not 0 < min(fp, fn) or not np.isfinite([fp, fn]).all():
         raise ValueError("Costs must be finite and positive")
     with DATA.open("rb") as f:
@@ -65,7 +65,10 @@ def train(fp, fn, promote):
         "XGBoost without history": xgb.XGBClassifier(**common, tree_method="hist", max_depth=7),
         "Autoencoder": None,
     }
+    capacity = None if review_budget is None else len(y[val]) * review_budget // 100
     runs = {}
+    costs = {}
+    cutoffs = {}
     for name, model in models.items():
         print("Fitting", name, flush=True)
         width = len(BASE) if name.endswith("without history") else len(COLUMNS)
@@ -86,7 +89,11 @@ def train(fp, fn, promote):
         slope, offset = float(lr.coef_[0, 0]), float(lr.intercept_[0])
         p = expit(slope * raw + offset)
         pv = p[len(y[cal]) : test.start - cal.start]
-        threshold = optimal(y[val], pv, fp, fn)
+        threshold = optimal(y[val], pv, fp, fn, capacity=capacity)
+        cutoffs[name] = {
+            str(b): optimal(y[val], pv, fp, fn, capacity=len(y[val]) * b // 100) for b in (1, 2, 5, 10)
+        }
+        costs[name] = metrics(y[val], pv, threshold, fp, fn)["cost"]
         runs[name] = (
             float(average_precision_score(y[val], pv)),
             threshold,
@@ -94,11 +101,14 @@ def train(fp, fn, promote):
             offset,
             p[-len(y[test]) :],
         )
-    best = max(("LightGBM", "XGBoost"), key=lambda k: runs[k][0])
+    eligible = ("LightGBM", "XGBoost")
+    best = (
+        min(eligible, key=costs.get) if objective == "cost" else max(eligible, key=lambda k: runs[k][0])
+    )
     comparison = {}
     for name, (ap, t, slope, offset, p) in runs.items():
         result = metrics(y[test], p, t, fp, fn)
-        result.update(validation_ap=ap, threshold=t)
+        result.update(validation_ap=ap, validation_cost=costs[name], threshold=t)
         comparison[name] = result
         with mlflow.start_run(run_name=f"{version} {name}"):
             mlflow.log_params(
@@ -109,6 +119,8 @@ def train(fp, fn, promote):
                     "fn_cost": fn,
                     "sha256": digest,
                     "selected": name == best,
+                    "objective": objective,
+                    "review_budget": review_budget,
                     "seed": 42,
                     "slope": slope,
                     "intercept": offset,
@@ -121,6 +133,9 @@ def train(fp, fn, promote):
     _, threshold, slope, offset, expected = runs[best]
     report = {
         "model": best,
+        "cutoffs": cutoffs[best],
+        "objective": objective,
+        "review_budget": review_budget,
         "version": version,
         "threshold": threshold,
         "fp_cost": fp,
@@ -162,5 +177,9 @@ if __name__ == "__main__":
     parser.add_argument("--fp", type=float, default=5)
     parser.add_argument("--fn", type=float, default=100)
     parser.add_argument("--activate", action="store_true")
+    parser.add_argument(
+        "--review-budget", type=int, choices=(1, 2, 5, 10), help="Maximum percent reviewed on validation"
+    )
+    parser.add_argument("--objective", choices=("ap", "cost"), default="ap")
     args = parser.parse_args()
-    train(args.fp, args.fn, args.activate)
+    train(args.fp, args.fn, args.activate, args.review_budget, args.objective)
