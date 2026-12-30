@@ -1,0 +1,19 @@
+FROM node:24-bookworm-slim AS dashboard
+WORKDIR /ui
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim-bookworm
+RUN pip install --no-cache-dir uv==0.10.9
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV PATH="/app/.venv/bin:$PATH" OMP_NUM_THREADS=1 MPLBACKEND=Agg UV_HTTP_TIMEOUT=300
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-package torch --no-install-package nvidia-nccl-cu12
+COPY --from=dashboard /ui/dist frontend/dist
+COPY fraud fraud
+USER 1000:1000
+EXPOSE 8000
+CMD ["uvicorn","fraud.api:app","--host","0.0.0.0","--port","8000"]

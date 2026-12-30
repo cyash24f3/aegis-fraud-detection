@@ -1,0 +1,120 @@
+{
+  "uid": "aegis",
+  "title": "Aegis risk service",
+  "schemaVersion": 40,
+  "refresh": "5s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Decisions per second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aegis"
+      },
+      "targets": [
+        {
+          "expr": "sum by(decision) (rate(risk_decisions_total[1m]))",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Scoring p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aegis"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by(le) (rate(risk_score_seconds_bucket[1m])))",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Drifting features",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aegis"
+      },
+      "targets": [
+        {
+          "expr": "risk_drift_share",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Age of last successful drift check",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "aegis"
+      },
+      "targets": [
+        {
+          "expr": "time() - (risk_drift_timestamp_seconds > 0)",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

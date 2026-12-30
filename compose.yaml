@@ -1,0 +1,72 @@
+name: aegis-risk
+x-runtime: &runtime
+  image: aegis-risk:local
+  environment:
+    DATABASE_URL: postgresql+psycopg://aegis:${DB_PASSWORD:-localdemo}@db:5432/aegis
+    REDIS_URL: redis://redis:6379/0
+    BROKERS: broker:9092
+    API_URL: http://api:8000
+  volumes:
+    - ./artifacts:/app/artifacts:ro
+    - ./data:/app/data:ro
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: aegis
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-localdemo}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U aegis"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--save","","--maxmemory","128mb","--maxmemory-policy","allkeys-lru"]
+    restart: unless-stopped
+  broker:
+    image: docker.redpanda.com/redpandadata/redpanda:v25.2.9
+    command: redpanda start --mode dev-container --smp 1 --memory 1G --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr broker:9092
+    volumes: [redpanda:/var/lib/redpanda/data]
+    restart: unless-stopped
+  api:
+    <<: *runtime
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+  consumer:
+    <<: *runtime
+    command: python -m fraud.stream consume
+    depends_on:
+      api: {condition: service_healthy}
+      broker: {condition: service_started}
+    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./deployment/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.1.1
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-localdemo}
+    volumes:
+      - ./deployment/grafana:/etc/grafana/provisioning:ro
+      - dashboards:/var/lib/grafana
+    restart: unless-stopped
+volumes:
+  redpanda:
+  pg:
+  metrics:
+  dashboards:

@@ -1,0 +1,9 @@
+*
+!fraud/
+!fraud/*.py
+!pyproject.toml
+!uv.lock
+!frontend/
+frontend/node_modules
+frontend/dist
+fraud/__pycache__

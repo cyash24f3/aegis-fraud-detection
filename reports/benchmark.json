@@ -1,0 +1,18 @@
+{
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "version": "v20261230-092758",
+  "requests": 1000,
+  "workers": 1,
+  "prediction_with_shap": {
+    "p50_ms": 0.9759379900060594,
+    "p95_ms": 1.2389666197123002,
+    "p99_ms": 1.609416876453906,
+    "transactions_per_second": 961.5243622287879
+  },
+  "http_new_entities": {
+    "p50_ms": 4.44204150699079,
+    "p95_ms": 8.329527036403304,
+    "p99_ms": 11.258238662267102,
+    "transactions_per_second": 195.4690661419099
+  }
+}
