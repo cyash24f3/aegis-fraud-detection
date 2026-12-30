@@ -2,6 +2,21 @@
 
 A transaction arrives through Redpanda or HTTP. FastAPI builds point-in-time features, estimates fraud probability, returns an approve or review recommendation and stores its explanation. The React dashboard shows the resulting ledger, risk distribution, model comparisons and drift. No payment is executed.
 
+## Render demo
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/cyash24f3/aegis-fraud-detection) uses [render.yaml](render.yaml) to create a single free Docker web service in Singapore. For private repositories, give the [Render GitHub app](https://github.com/apps/render/installations/new) access to the repository first. To update an existing service, deploy the new commit from its dashboard.
+
+The image includes an exported XGBoost model, calibration parameters, evaluation metrics and an Evidently report. The Docker build generates 7,043 synthetic transactions and scores them once. The dashboard reads this fixed ledger. **Score transaction** computes a new score and TreeSHAP explanation without saving the submission. Use fictional inputs only. The model comparison reflects the real holdout set, while the drift report compares the synthetic sample with the training reference. For streaming, persistent scoring and live monitoring, use the local stack below.
+
+To test the same image locally, run these commands and open [the demo](http://localhost:18072). The [health endpoint](http://localhost:18072/api/health) returns the packaged model version.
+
+```sh
+docker build -t aegis-render -f deployment/render/Dockerfile .
+docker run --rm --memory=512m -p 127.0.0.1:18072:10000 aegis-render
+```
+
+To refresh the public model, activate a trained XGBoost version locally and run `OMP_NUM_THREADS=1 uv run python -m fraud.demo export`. Review and commit the updated model and both JSON files in `deployment/render` together. Rebuild the image to regenerate the synthetic ledger.
+
 ## Run locally
 
 Use Python 3.12 with uv, Docker Compose v2+, curl and Make. On macOS install libomp for the training libraries. Native frontend development and tests use Node 24. The Docker build includes Node. Run from the repository root.

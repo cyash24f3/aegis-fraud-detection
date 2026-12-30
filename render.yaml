@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: cyash24f3-aegis
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./deployment/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
