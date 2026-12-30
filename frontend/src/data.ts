@@ -37,6 +37,7 @@ export interface Score {
   reliability: number[][];
 }
 export interface Model {
+  demo?: boolean;
   model: string;
   version: string;
   threshold: number;

@@ -80,6 +80,16 @@ class Store:
         )
         metadata.create_all(self.db)
 
+    def preview(self, tx, model):
+        with self.db.connect() as conn:
+            past = conn.execute(
+                select(c.ts, c.amount)
+                .where(c.entity == tx["entity"], c.ts >= tx["ts"] - DAY, c.ts < tx["ts"])
+                .order_by(c.ts)
+            ).all()
+        x = vector(tx, past)
+        return detail(record(tx, x, model.score(x)))
+
     def score(self, tx, model):
         key = "aegis:event:" + tx["id"]
         if self.cache:

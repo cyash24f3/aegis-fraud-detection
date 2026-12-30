@@ -3,7 +3,6 @@ import os
 import re
 from pathlib import Path
 
-import joblib
 import numpy as np
 from scipy.special import expit, logit
 
@@ -29,14 +28,28 @@ def logits(p):
 
 
 class Scorer:
-    def __init__(self, version=None):
-        self.version = version or active()
-        folder = ROOT / self.version
-        self.report = json.loads((folder / "report.json").read_text())
-        bundle = joblib.load(folder / "bundle.joblib")
+    def __init__(self, version=None, *, release=None):
+        if release is not None:
+            import xgboost as xgb
+
+            bundle = json.loads((release / "release.json").read_text())
+            self.report = bundle["report"]
+            self.version = self.report["version"]
+            self.booster = xgb.Booster()
+            self.booster.load_model(release / "model.ubj")
+            self.booster.set_param({"nthread": 1})
+        else:
+            import joblib
+
+            self.version = version or active()
+            folder = ROOT / self.version
+            self.report = json.loads((folder / "report.json").read_text())
+            bundle = joblib.load(folder / "bundle.joblib")
+            self.model = bundle["model"]
+            if self.report["model"] == "XGBoost":
+                self.booster = self.model.get_booster()
         if bundle["columns"] != COLUMNS:
             raise ValueError("Model schema mismatch")
-        self.model = bundle["model"]
         self.slope, self.intercept = bundle["calibration"]
         self.threshold = self.report["threshold"]
         self.light = self.report["model"] == "LightGBM"
@@ -48,7 +61,7 @@ class Scorer:
         else:
             import xgboost as xgb
 
-            phi = self.model.get_booster().predict(xgb.DMatrix(x, nthread=1), pred_contribs=True)
+            phi = self.booster.predict(xgb.DMatrix(x, nthread=1), pred_contribs=True)
         margins = phi.sum(axis=1)
         probs = expit(self.slope * np.clip(margins, -16.11809555, 16.11809555) + self.intercept)
         return probs, phi

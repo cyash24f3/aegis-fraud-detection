@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
 DATA = Path("data/train_transaction.csv")
@@ -46,6 +45,8 @@ class Transaction(BaseModel):
 
 
 def read_data(path=DATA):
+    import polars as pl
+
     # Explicit allowlist. Opaque precomputed aggregates and device linkage excluded.
     return (
         pl.scan_csv(path, infer_schema=False)

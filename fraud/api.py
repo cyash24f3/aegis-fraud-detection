@@ -1,3 +1,4 @@
+import json
 import os
 import threading
 from contextlib import asynccontextmanager
@@ -25,6 +26,18 @@ reload_lock = threading.Lock()
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.demo = os.getenv("AEGIS_PUBLIC_DEMO") == "1"
+    if app.state.demo:
+        from .demo import RELEASE
+
+        app.state.model = Scorer(release=RELEASE)
+        app.state.drift = json.loads((RELEASE / "drift.json").read_text())
+        app.state.store = Store(f"sqlite:///file:{RELEASE}/examples.db?mode=ro&immutable=1&uri=true")
+        try:
+            yield
+        finally:
+            app.state.store.db.dispose()
+        return
     app.state.store = Store(cache=os.getenv("REDIS_URL"))
     app.state.model = Scorer()
     app.state.drift = {"state": "Computing"}
@@ -41,6 +54,8 @@ app = FastAPI(title="Aegis Risk", lifespan=lifespan)
 
 
 def model():
+    if app.state.demo:
+        return app.state.model
     with reload_lock:
         version = active()
         if app.state.model.version != version:
@@ -59,6 +74,8 @@ def health():
 def score(tx: Transaction):
     try:
         with LATENCY.time():
+            if app.state.demo:
+                return app.state.store.preview(tx.model_dump(), model())
             result, fresh = app.state.store.score(tx.model_dump(), model())
         if fresh:
             COUNT.labels(result["decision"]).inc()
@@ -95,7 +112,7 @@ def transaction(event_id: str):
 
 @app.get("/api/model")
 def report():
-    return {**model().report, "features": COLUMNS}
+    return {**model().report, "features": COLUMNS, "demo": app.state.demo}
 
 
 @app.get("/api/drift")
@@ -105,6 +122,8 @@ def drift():
 
 @app.get("/metrics")
 def metrics():
+    if app.state.demo:
+        raise HTTPException(404)
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 

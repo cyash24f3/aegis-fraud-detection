@@ -117,16 +117,17 @@ export function Models({ model: m }: { model: Model }) {
     </>
   );
 }
-export function Monitoring({ tick }: { tick: number }) {
+export function Monitoring({ tick, demo }: { tick: number; demo?: boolean }) {
   const { data: d, error } = useApi<Drift>("drift", tick);
   if (!d?.scores) return <article>{error || d?.state || "Loading…"}</article>;
   return (
     <article>
       <h2>Feature drift · {pct(d.share, 1)} flagged</h2>
       <p>
-        Evidently compares the latest {num(d.rows)} events with the training
-        sample using Jensen–Shannon distance. The tick marks the alert threshold
-        of 0.10. Bars extend to 0.25. Last checked{" "}
+        {demo ? "Evidently compared the last" : "Evidently compares the latest"}{" "}
+        {num(d.rows)} {demo ? "synthetic events in this snapshot" : "events"}{" "}
+        with the training sample using Jensen–Shannon distance. The tick marks
+        the alert threshold of 0.10. Bars extend to 0.25. Last checked{" "}
         {new Date(d.checked).toLocaleString()} · {d.version}
       </p>
       {Object.entries(d.scores)

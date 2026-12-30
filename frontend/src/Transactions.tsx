@@ -245,11 +245,13 @@ export function Transactions({
 }
 
 export function Drawer({
+  demo,
   id,
   now,
   close,
   scored,
 }: {
+  demo?: boolean;
   id: string;
   now: number;
   close: () => void;
@@ -386,8 +388,14 @@ export function Drawer({
             }}
           >
             <p>
-              Add an event to the replay at {day(now + 1)}, {clock(now + 1)}.
-              Use a pseudonymous entity key to build transaction history.
+              {demo ? (
+                "Try a synthetic example. Your inputs are scored without being saved to the ledger. Use a demo entity key and avoid personal information."
+              ) : (
+                <>
+                  Add an event to the replay at {day(now + 1)}, {clock(now + 1)}
+                  . Use a pseudonymous entity key to build transaction history.
+                </>
+              )}
             </p>
             <label>
               Amount (USD)

@@ -1,0 +1,11 @@
+*
+!fraud/
+!fraud/*.py
+fraud/__pycache__
+!frontend/
+frontend/node_modules
+frontend/dist
+!deployment/
+deployment/*
+!deployment/render/
+!deployment/render/**

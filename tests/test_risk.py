@@ -127,3 +127,35 @@ def test_api(tmp_path, monkeypatch):
         assert client.get("/api/transactions/missing").status_code == 404
         assert "risk_score_seconds_count" in client.get("/metrics").text
         assert len(r.json()["contributions"]) == len(r.json()["features"])
+
+
+def test_public_demo(tmp_path, monkeypatch):
+    import shutil
+
+    from fastapi.testclient import TestClient
+
+    from fraud import demo
+    from fraud.api import app
+
+    for name in ["model.ubj", "release.json", "drift.json"]:
+        shutil.copy(demo.RELEASE / name, tmp_path)
+    monkeypatch.setattr(demo, "RELEASE", tmp_path)
+    monkeypatch.setenv("AEGIS_PUBLIC_DEMO", "1")
+    db = Store(f"sqlite:///{tmp_path}/examples.db")
+    exported = model.Scorer(release=tmp_path)
+    db.score(TX, exported)
+    db.db.dispose()
+    with TestClient(app) as client:
+        assert client.get("/api/model").json()["demo"]
+        assert client.get("/api/drift").json()["state"] == "Ready"
+        assert client.get("/metrics").status_code == 404
+        tx = dict(TX, id="preview", ts=DAY + 1)
+        res = client.post("/api/score", json=tx)
+        assert res.status_code == 200
+        assert res.json()["features"][-5] == 1
+        assert client.get("/api/transactions/preview").status_code == 404
+        assert client.get("/api/transactions").json()["total"] == 1
+        if (model.ROOT / exported.version / "bundle.joblib").exists():
+            original = model.Scorer(exported.version)
+            expected = original.score(res.json()["features"])
+            assert res.json()["risk"] == pytest.approx(expected["risk"])

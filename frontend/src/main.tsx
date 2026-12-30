@@ -95,7 +95,8 @@ function App() {
             <h1>{page === 0 ? "Risk overview" : pages[page]}</h1>
             <div className="subtitle row">
               <Database size={14} />
-              IEEE-CIS replay<span>/</span>
+              {report.data?.demo ? "Synthetic demo" : "IEEE-CIS replay"}
+              <span>/</span>
               {overview
                 ? day(overview.end) + " · " + clock(overview.end)
                 : "Loading…"}
@@ -157,9 +158,10 @@ function App() {
               />
             )}
             {page === 2 && <Models model={report.data} />}
-            {page === 3 && <Monitoring tick={tick} />}
+            {page === 3 && <Monitoring tick={tick} demo={report.data.demo} />}
             {drawer !== null && (
               <Drawer
+                demo={report.data.demo}
                 id={drawer}
                 now={overview.end}
                 close={() => open(null)}
