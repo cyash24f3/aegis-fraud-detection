@@ -1,0 +1,37 @@
+{
+  "producer_threads": 4,
+  "partitions": 4,
+  "consumers": 4,
+  "seconds": 120,
+  "target_per_second": 80.0,
+  "sent": 9600,
+  "committed": 9600,
+  "completed_in_window": 9600,
+  "drain_seconds": 0.0,
+  "throughput_including_drain": 80.0,
+  "producer_to_commit_ms": {
+    "p50": 10.399,
+    "p95": 16.407,
+    "p99": 66.339
+  },
+  "scheduled_to_send_p99_ms": 5.034,
+  "completions_by_10s": [
+    800,
+    799,
+    800,
+    800,
+    800,
+    797,
+    803,
+    800,
+    800,
+    800,
+    801,
+    800
+  ],
+  "version": "v20261230-092758",
+  "postgres_rows": 9600,
+  "warmup_events": 4,
+  "host": "Darwin arm64",
+  "errors": 0
+}

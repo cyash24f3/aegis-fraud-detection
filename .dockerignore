@@ -10,3 +10,9 @@ fraud/__pycache__
 !reports/
 reports/*
 !reports/capacity.json
+!reports/rolling.json
+!reports/stream-load.json
+!reports/stream-stress.json
+!reports/rolling-7d.json
+!reports/rolling-30d.json
+!reports/maturity.json

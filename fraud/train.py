@@ -20,7 +20,7 @@ from sklearn.metrics import average_precision_score
 
 from .autoencoder import anomaly_scores
 from .evaluation import metrics, optimal
-from .features import BASE, COLUMNS, DATA, boundaries, matrix, read_data
+from .features import BASE, BASELINE_COLUMNS, COLUMNS, DATA, boundaries, matrix, read_data
 from .model import ROOT, Scorer, activate, logits
 
 
@@ -54,26 +54,52 @@ def train(fp, fn, promote, review_budget=None, objective="ap"):
     print(splits, flush=True)
     mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
     mlflow.set_experiment("ieee-cis")
-    common = {"n_estimators": 175, "learning_rate": 0.075, "n_jobs": 4, "random_state": 42}
+    rich_common = {
+        "n_estimators": 225,
+        "learning_rate": 0.06,
+        "subsample": 0.85,
+        "colsample_bytree": 0.85,
+        "n_jobs": 4,
+        "random_state": 42,
+    }
+    base_common = {"n_estimators": 175, "learning_rate": 0.075, "n_jobs": 4, "random_state": 42}
     models = {
-        "LightGBM": lgb.LGBMClassifier(**common, verbosity=-1, num_leaves=47),
-        "XGBoost": xgb.XGBClassifier(**common, tree_method="hist", max_depth=7),
-        "Random Forest": RandomForestClassifier(
-            n_estimators=80, n_jobs=4, max_depth=18, min_samples_leaf=8, random_state=42
+        "XGBoost": (
+            xgb.XGBClassifier(**rich_common, tree_method="hist", max_depth=7),
+            len(COLUMNS),
         ),
-        "LightGBM without history": lgb.LGBMClassifier(**common, verbosity=-1, num_leaves=47),
-        "XGBoost without history": xgb.XGBClassifier(**common, tree_method="hist", max_depth=7),
-        "Autoencoder": None,
+        "LightGBM": (
+            lgb.LGBMClassifier(**rich_common, verbosity=-1, num_leaves=47),
+            len(COLUMNS),
+        ),
+        "Random Forest": (
+            RandomForestClassifier(
+                n_estimators=80, n_jobs=4, max_depth=18, min_samples_leaf=8, random_state=42
+            ),
+            len(COLUMNS),
+        ),
+        "XGBoost (24h baseline)": (
+            xgb.XGBClassifier(**base_common, tree_method="hist", max_depth=7),
+            len(BASELINE_COLUMNS),
+        ),
+        "LightGBM (24h baseline)": (
+            lgb.LGBMClassifier(**base_common, verbosity=-1, num_leaves=47),
+            len(BASELINE_COLUMNS),
+        ),
+        "XGBoost without history": (
+            xgb.XGBClassifier(**base_common, tree_method="hist", max_depth=7),
+            len(BASE),
+        ),
+        "Autoencoder": (None, len(COLUMNS)),
     }
     capacity = None if review_budget is None else len(y[val]) * review_budget // 100
     runs = {}
     costs = {}
     cutoffs = {}
-    for name, model in models.items():
+    for name, (model, width) in models.items():
         print("Fitting", name, flush=True)
-        width = len(BASE) if name.endswith("without history") else len(COLUMNS)
         if model is None:
-            raw = anomaly_scores(X[fit], y[fit], X[cal.start :])
+            raw = anomaly_scores(X[fit, :width], y[fit], X[cal.start :, :width])
         else:
             model.fit(X[fit, :width], y[fit])
             future = X[cal.start :, :width]
@@ -91,7 +117,8 @@ def train(fp, fn, promote, review_budget=None, objective="ap"):
         pv = p[len(y[cal]) : test.start - cal.start]
         threshold = optimal(y[val], pv, fp, fn, capacity=capacity)
         cutoffs[name] = {
-            str(b): optimal(y[val], pv, fp, fn, capacity=len(y[val]) * b // 100) for b in (1, 2, 5, 10)
+            str(b): optimal(y[val], pv, fp, fn, capacity=len(y[val]) * b // 100)
+            for b in (1, 2, 5, 10)
         }
         costs[name] = metrics(y[val], pv, threshold, fp, fn)["cost"]
         runs[name] = (
@@ -103,7 +130,9 @@ def train(fp, fn, promote, review_budget=None, objective="ap"):
         )
     eligible = ("LightGBM", "XGBoost")
     best = (
-        min(eligible, key=costs.get) if objective == "cost" else max(eligible, key=lambda k: runs[k][0])
+        min(eligible, key=costs.get)
+        if objective == "cost"
+        else max(eligible, key=lambda k: runs[k][0])
     )
     comparison = {}
     for name, (ap, t, slope, offset, p) in runs.items():
@@ -115,6 +144,7 @@ def train(fp, fn, promote, review_budget=None, objective="ap"):
                 {
                     "version": version,
                     "model": name,
+                    "features": models[name][1],
                     "fp_cost": fp,
                     "fn_cost": fn,
                     "sha256": digest,
@@ -128,8 +158,8 @@ def train(fp, fn, promote, review_budget=None, objective="ap"):
             )
             mlflow.log_dict(splits, "splits.json")
             mlflow.log_metrics({k: v for k, v in result.items() if k != "reliability"})
-            if models[name] is not None:
-                mlflow.log_dict(models[name].get_params(), "parameters.json")
+            if models[name][0] is not None:
+                mlflow.log_dict(models[name][0].get_params(), "parameters.json")
     _, threshold, slope, offset, expected = runs[best]
     report = {
         "model": best,
@@ -146,7 +176,7 @@ def train(fp, fn, promote, review_budget=None, objective="ap"):
     }
     (folder / "report.json").write_text(json.dumps(report, indent=2))
     joblib.dump(
-        {"columns": COLUMNS, "model": models[best], "calibration": (slope, offset)},
+        {"columns": COLUMNS, "model": models[best][0], "calibration": (slope, offset)},
         folder / "bundle.joblib",
     )
     scorer = Scorer(version)
@@ -155,12 +185,13 @@ def train(fp, fn, promote, review_budget=None, objective="ap"):
     np.testing.assert_allclose(p, expected[: len(p)], atol=1e-5)
     import shap
 
-    explanation = shap.TreeExplainer(models[best])(sample)
+    explanation = shap.TreeExplainer(models[best][0])(sample)
     np.testing.assert_allclose(phi[:, :-1], explanation.values, atol=1e-5)
     shap.summary_plot(explanation.values, sample, feature_names=COLUMNS, show=False)
     import matplotlib.pyplot as plt
 
     plt.savefig(folder / "shap.png", bbox_inches="tight")
+    plt.savefig(Path("reports/shap.png"), bbox_inches="tight")
     plt.close()
     with mlflow.start_run(run_name=f"{version} release"):
         mlflow.log_params({"version": version, "selected_model": best})
@@ -178,7 +209,10 @@ if __name__ == "__main__":
     parser.add_argument("--fn", type=float, default=100)
     parser.add_argument("--activate", action="store_true")
     parser.add_argument(
-        "--review-budget", type=int, choices=(1, 2, 5, 10), help="Maximum percent reviewed on validation"
+        "--review-budget",
+        type=int,
+        choices=(1, 2, 5, 10),
+        help="Maximum percent reviewed on validation",
     )
     parser.add_argument("--objective", choices=("ap", "cost"), default="ap")
     args = parser.parse_args()

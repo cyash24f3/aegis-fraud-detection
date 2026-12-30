@@ -23,10 +23,13 @@ def deliver(producer, topic, key, value):
         raise RuntimeError(f"Delivery failed: {errors}")
 
 
-def ensure_topics():
-    admin = AdminClient({"bootstrap.servers": BROKERS})
+def ensure_topics(partitions=1, *, brokers=None):
+    admin = AdminClient({"bootstrap.servers": brokers or BROKERS})
     futures = admin.create_topics(
-        [NewTopic(name, num_partitions=1, replication_factor=1) for name in (TOPIC, "transactions.dlq")]
+        [
+            NewTopic(name, num_partitions=partitions, replication_factor=1)
+            for name in (TOPIC, "transactions.dlq")
+        ]
     )
     for future in futures.values():
         try:
@@ -36,7 +39,7 @@ def ensure_topics():
                 raise
 
 
-def consume():
+def consume(on_commit=None):
     stopping = False
 
     def request_shutdown(signum, frame):
@@ -71,7 +74,12 @@ def consume():
                     deliver(producer, "transactions.dlq", msg.key(), msg.value())
                 else:
                     r.raise_for_status()
-                consumer.commit(message=msg, asynchronous=False)
+                offsets = consumer.commit(message=msg, asynchronous=False)
+                for partition in offsets:
+                    if partition.error:
+                        raise KafkaException(partition.error)
+                if on_commit is not None:
+                    on_commit(msg, r.status_code)
     finally:
         consumer.close()
 

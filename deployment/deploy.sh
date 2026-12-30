@@ -9,7 +9,7 @@ test -s "artifacts/$version/bundle.joblib"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 COPYFILE_DISABLE=1 tar -czf "$tmp/release.tar.gz" --exclude=node_modules --exclude=dist --exclude=__pycache__ \
-  Dockerfile .dockerignore compose.yaml fraud frontend deployment reports/capacity.json pyproject.toml uv.lock artifacts/active "artifacts/$version"
+  Dockerfile .dockerignore compose.yaml fraud frontend deployment reports/capacity.json reports/rolling.json reports/rolling-7d.json reports/rolling-30d.json reports/maturity.json reports/stream-load.json reports/stream-stress.json pyproject.toml uv.lock artifacts/active "artifacts/$version"
 aws cloudformation deploy --stack-name "$stack" --template-file deployment/aws.yaml \
   --parameter-overrides "Vpc=$VPC_ID" "PublicSubnet=$SUBNET_ID" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset
 output() {

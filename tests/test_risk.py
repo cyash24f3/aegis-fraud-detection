@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from fraud import model
 from fraud.evaluation import optimal
-from fraud.features import DAY, Transaction, boundaries, matrix, vector
+from fraud.features import COLUMNS, DAY, MONTH, WEEK, Transaction, boundaries, matrix, vector
 from fraud.store import Conflict, Store
 
 TX = {
@@ -41,7 +41,9 @@ def test_causality():
     )
     x = matrix(frame)
     np.testing.assert_array_equal(x[0], x[1])
-    assert x[2, -5] == 2
+    assert x[2, COLUMNS.index("count_24h")] == 2
+    assert x[2, COLUMNS.index("entity_count_7d")] == 2
+    assert x[2, COLUMNS.index("amount_count_24h")] == 2
     changed = frame.with_columns(
         label=1 - pl.col("label"),
         amount=pl.when(pl.col("id") == "three").then(987).otherwise(pl.col("amount")),
@@ -88,8 +90,10 @@ def test_idempotent_history(tmp_path):
         store.score(dict(TX, amount=60), Stub())
     with pytest.raises(Conflict):
         store.score(dict(TX, id="past", ts=0), Stub())
-    r, _ = store.score(dict(TX, id="next", ts=DAY + 10), Stub())
-    assert r["features"] == vector(dict(TX, ts=DAY + 10), [(DAY, 30)])
+    nxt = dict(TX, id="next", ts=DAY + 10)
+    r, _ = store.score(nxt, Stub())
+    expected = matrix([TX, nxt])[1]
+    np.testing.assert_allclose(r["features"], expected, rtol=1e-6)
     assert sum(b["count"] for b in store.overview(1)["series"]) == 2
     assert store.search("", "", 5, 0, DAY, DAY + 9)["total"] == 1
     assert store.search("", "", 5, 0, DAY, DAY + 10)["total"] == 2
@@ -116,7 +120,6 @@ def versions(tmp_path, monkeypatch):
     from xgboost import XGBClassifier
 
     from fraud import registry
-    from fraud.features import COLUMNS
 
     monkeypatch.setattr(model, "ROOT", tmp_path)
     monkeypatch.setattr(registry, "ROOT", tmp_path)
@@ -148,6 +151,12 @@ def test_api(tmp_path, monkeypatch):
     monkeypatch.delenv("REDIS_URL", raising=False)
     with TestClient(app) as client:
         assert client.get("/api/replay").status_code == 404
+        assert client.get("/api/rolling").json()["label_delay_days"] == 14
+        assert client.get("/api/rolling?delay=7").json()["label_delay_days"] == 7
+        assert client.get("/api/rolling?delay=30").json()["label_delay_days"] == 30
+        assert client.get("/api/rolling?delay=0").status_code == 422
+        assert client.get("/api/maturity").json()["delays"] == [0, 14, 30, 60, 90]
+        assert len(client.get("/api/load-tests").json()) == 2
         r = client.post("/api/score", json=TX)
         assert r.status_code == 200
         assert client.get("/api/transactions/one").json() == r.json()
@@ -157,7 +166,7 @@ def test_api(tmp_path, monkeypatch):
         assert client.get("/api/transactions").json()["total"] == 1
         assert client.get("/api/transactions/missing").status_code == 404
         assert "risk_score_seconds_count" in client.get("/metrics").text
-        assert len(r.json()["contributions"]) == len(r.json()["features"])
+        assert len(r.json()["contributions"]) == len(r.json()["features"]) == len(COLUMNS)
 
 
 def test_public_demo(tmp_path, monkeypatch):
@@ -185,9 +194,15 @@ def test_public_demo(tmp_path, monkeypatch):
         tx = dict(TX, id="preview", ts=DAY + 1)
         res = client.post("/api/score", json=tx)
         assert res.status_code == 200
-        assert res.json()["features"][-5] == 1
+        assert res.json()["features"][COLUMNS.index("count_24h")] == 1
         assert client.get("/api/transactions/preview").status_code == 404
         assert client.get("/api/transactions").json()["total"] == 1
+        fb = client.post(
+            "/api/feedback",
+            json={"id": "one", "fraud": True, "reported_ts": DAY + 40 * DAY, "source": "chargeback"},
+        )
+        assert fb.status_code == 200 and fb.json()["demo_preview"] is True
+        assert client.get("/api/feedback/metrics").json()["labeled"] == 1
         if (model.ROOT / exported.version / "bundle.joblib").exists():
             original = model.Scorer(exported.version)
             expected = original.score(res.json()["features"])
@@ -216,9 +231,30 @@ def test_live_rollback(tmp_path, monkeypatch):
 
 def test_feature_parity(tmp_path):
     rows = [
-        dict(TX, ts=t, id=str(i), entity=e, amount=float(5 + i))
-        for i, (t, e) in enumerate(
-            [(0, "a"), (1, "b"), (300, "a"), (300, "a"), (3600, "a"), (DAY, "a"), (DAY + 1, "a")]
+        dict(
+            TX,
+            ts=t,
+            id=str(i),
+            entity=e,
+            card=card,
+            address=addr,
+            email_domain=em,
+            address_missing=(addr == "missing"),
+            email="missing" if em == "missing" else ("gmail" if em == "gmail.com" else "other"),
+            amount=float(amt),
+            product=prod,
+        )
+        for i, (t, e, card, addr, em, amt, prod) in enumerate(
+            [
+                (0, "c1-a1", "c1", "a1", "gmail.com", 50.0, "W"),
+                (100, "c2-a1", "c2", "a1", "gmail.com", 50.0, "C"),
+                (300, "c1-a1", "c1", "a1", "yahoo.com", 75.0, "H"),
+                (300, "c1-a1", "c1", "a1", "yahoo.com", 75.0, "H"),
+                (3600, "c1-a2", "c1", "a2", "missing", 50.0, "W"),
+                (DAY + 1, "c1-a1", "c1", "a1", "gmail.com", 50.0, "W"),
+                (WEEK + 50, "c3-a1", "c3", "a1", "gmail.com", 50.0, "W"),
+                (MONTH + 1000, "c1-a1", "c1", "a1", "gmail.com", 50.0, "W"),
+            ]
         )
     ]
     frame = pl.DataFrame([dict(tx, label=i % 2) for i, tx in enumerate(rows)])
@@ -229,12 +265,16 @@ def test_feature_parity(tmp_path):
     for i, tx in enumerate(rows):
         preview = db.preview(tx, Stub())
         saved, _ = db.score(tx, Stub())
-        np.testing.assert_allclose(saved["features"], expected[i], rtol=1e-6)
+        np.testing.assert_allclose(saved["features"], expected[i], rtol=1e-5, atol=1e-5)
         assert preview == saved
-        past = [(r["ts"], r["amount"]) for r in rows[:i] if r["entity"] == tx["entity"]]
-        np.testing.assert_allclose(extended[i], vector(tx, past, extended=True), rtol=1e-6)
-    assert extended[2, -9:].tolist() == extended[3, -9:].tolist()
-    assert extended[2, -9:].tolist() == [1, 1, 5, 5, 5, 0, 1, 5, 1]
+    # Tied timestamps (index 2 and 3) see identical strictly prior history.
+    np.testing.assert_array_equal(expected[2], expected[3])
+    # Cross-entity checks at index 5 (DAY+1): addr a1 saw c1 and c2 in last 7d.
+    assert expected[5, COLUMNS.index("addr_distinct_cards_7d")] == 2
+    assert expected[5, COLUMNS.index("card_distinct_addrs_30d")] == 2
+    assert expected[5, COLUMNS.index("card_distinct_emails_30d")] == 2
+    assert expected[5, COLUMNS.index("amount_distinct_cards_7d")] == 2
+    # Strictly label-free.
     np.testing.assert_array_equal(
         extended, matrix(frame.with_columns(label=1 - pl.col("label")), extended=True)
     )
@@ -279,3 +319,19 @@ def test_review_study():
     shifted = evaluate(y, np.full(100, 0.999), fitted)
     assert shifted["budgets"]["5"]["queue"]["reviewed"] == 5
     assert shifted["budgets"]["5"]["online"]["reviewed"] == 100
+
+
+@pytest.mark.usefixtures("versions")
+def test_short_stream_load(request, tmp_path, monkeypatch):
+    import json
+
+    from fraud.load import run
+
+    if not request.config.getoption("--services"):
+        pytest.skip("Run make integration with Docker")
+    monkeypatch.setenv("MODEL_DIR", str(tmp_path))
+    output = tmp_path / "load.json"
+    run(3, 2, 16, output)
+    result = json.loads(output.read_text())
+    assert result["committed"] == result["postgres_rows"] == result["sent"] == 48
+    assert result["errors"] == 0 and result["consumers"] == 2

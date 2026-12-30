@@ -14,7 +14,7 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-package torch --no-install-package nvidia-nccl-cu12
 COPY --from=dashboard /ui/dist frontend/dist
 COPY fraud fraud
-COPY reports/capacity.json reports/capacity.json
+COPY reports/capacity.json reports/rolling.json reports/rolling-7d.json reports/rolling-30d.json reports/maturity.json reports/stream-load.json reports/stream-stress.json reports/
 USER 1000:1000
 EXPOSE 8000
 CMD ["uvicorn","fraud.api:app","--host","0.0.0.0","--port","8000"]

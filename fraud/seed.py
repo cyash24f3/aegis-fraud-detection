@@ -1,8 +1,8 @@
-"""Batch replay the last seven days, including an extra day for feature warmup."""
+"""Batch replay the last seven days, including 30 days of history for feature warmup."""
 
 from sqlalchemy import select
 
-from .features import DAY, Transaction, matrix, read_data
+from .features import DAY, MONTH, Transaction, matrix, read_data
 from .model import Scorer
 from .store import Store, events, record
 
@@ -16,7 +16,7 @@ def seed():
     scorer = Scorer()
     frame = read_data()
     end = frame["ts"].max()
-    frame = frame.filter(frame["ts"] > end - 8 * DAY)
+    frame = frame.filter(frame["ts"] > end - (7 * DAY + MONTH))
     x = matrix(frame)
     n = frame.filter(frame["ts"] <= end - 7 * DAY).height
     x = x[n:]

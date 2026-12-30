@@ -1,0 +1,328 @@
+{
+  "deploy_day": 152,
+  "test_rows": 88581,
+  "test_frauds": 3083,
+  "features": 52,
+  "fp_cost": 5,
+  "fn_cost": 100,
+  "delays": [
+    0,
+    14,
+    30,
+    60,
+    90
+  ],
+  "scenarios": [
+    {
+      "delay_days": 0,
+      "mature_rows": 332106,
+      "naive_censored_frauds": 0,
+      "naive_censored_share": 0.0,
+      "maturity_aware": {
+        "pr_auc": 0.1920396981093348,
+        "brier": 0.032296889881522954,
+        "threshold": 0.04183566398004425,
+        "mean_predicted_risk": 0.042100099401336695,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 1.2096233879564728,
+        "online": {
+          "reviewed": 19107,
+          "tp": 2088,
+          "fp": 17019,
+          "fn": 995,
+          "precision": 0.10927932171455487,
+          "recall": 0.6772624067466754,
+          "fpr": 0.1990572878897752,
+          "cost": 184595
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 988,
+          "fp": 3441,
+          "fn": 2095,
+          "precision": 0.22307518627229622,
+          "recall": 0.32046707752189424,
+          "fpr": 0.04024655547498187,
+          "cost": 226705
+        }
+      },
+      "naive_right_censored": {
+        "pr_auc": 0.1920396981093348,
+        "brier": 0.032296889881522954,
+        "threshold": 0.04183566398004425,
+        "mean_predicted_risk": 0.042100099401336695,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 1.2096233879564728,
+        "online": {
+          "reviewed": 19107,
+          "tp": 2088,
+          "fp": 17019,
+          "fn": 995,
+          "precision": 0.10927932171455487,
+          "recall": 0.6772624067466754,
+          "fpr": 0.1990572878897752,
+          "cost": 184595
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 988,
+          "fp": 3441,
+          "fn": 2095,
+          "precision": 0.22307518627229622,
+          "recall": 0.32046707752189424,
+          "fpr": 0.04024655547498187,
+          "cost": 226705
+        }
+      }
+    },
+    {
+      "delay_days": 14,
+      "mature_rows": 340355,
+      "naive_censored_frauds": 706,
+      "naive_censored_share": 0.054950186799501866,
+      "maturity_aware": {
+        "pr_auc": 0.2283294013690806,
+        "brier": 0.030967033940250868,
+        "threshold": 0.049879743345588,
+        "mean_predicted_risk": 0.04264197436173017,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 1.225192582204483,
+        "online": {
+          "reviewed": 16748,
+          "tp": 1973,
+          "fp": 14775,
+          "fn": 1110,
+          "precision": 0.11780511105803677,
+          "recall": 0.6399610768731755,
+          "fpr": 0.1728110599078341,
+          "cost": 184875
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 1013,
+          "fp": 3416,
+          "fn": 2070,
+          "precision": 0.2287198013095507,
+          "recall": 0.3285760622770029,
+          "fpr": 0.039954150974291794,
+          "cost": 224080
+        }
+      },
+      "naive_right_censored": {
+        "pr_auc": 0.1920396981093348,
+        "brier": 0.031332148254486346,
+        "threshold": 0.041829340208910645,
+        "mean_predicted_risk": 0.019498528753308136,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 0.5602332713255881,
+        "online": {
+          "reviewed": 7160,
+          "tp": 1340,
+          "fp": 5820,
+          "fn": 1743,
+          "precision": 0.1871508379888268,
+          "recall": 0.4346415828738242,
+          "fpr": 0.06807176776064937,
+          "cost": 203400
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 988,
+          "fp": 3441,
+          "fn": 2095,
+          "precision": 0.22307518627229622,
+          "recall": 0.32046707752189424,
+          "fpr": 0.04024655547498187,
+          "cost": 226705
+        }
+      }
+    },
+    {
+      "delay_days": 30,
+      "mature_rows": 373805,
+      "naive_censored_frauds": 1593,
+      "naive_censored_share": 0.12398816936488169,
+      "maturity_aware": {
+        "pr_auc": 0.2268679196413463,
+        "brier": 0.03044057818549583,
+        "threshold": 0.05183186444722778,
+        "mean_predicted_risk": 0.04295428316210706,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 1.2341658633741828,
+        "online": {
+          "reviewed": 17967,
+          "tp": 1985,
+          "fp": 15982,
+          "fn": 1098,
+          "precision": 0.11048032504035175,
+          "recall": 0.6438533895556277,
+          "fpr": 0.1869283492011509,
+          "cost": 189710
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 1020,
+          "fp": 3409,
+          "fn": 2063,
+          "precision": 0.23030029351998194,
+          "recall": 0.33084657800843337,
+          "fpr": 0.039872277714098577,
+          "cost": 223345
+        }
+      },
+      "naive_right_censored": {
+        "pr_auc": 0.2261453181354445,
+        "brier": 0.03338535812630937,
+        "threshold": 0.08062477109988996,
+        "mean_predicted_risk": 0.005177022078575148,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 0.14874660809025791,
+        "online": {
+          "reviewed": 283,
+          "tp": 191,
+          "fp": 92,
+          "fn": 2892,
+          "precision": 0.6749116607773852,
+          "recall": 0.06195264352903017,
+          "fpr": 0.0010760485625394747,
+          "cost": 289660
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 992,
+          "fp": 3437,
+          "fn": 2091,
+          "precision": 0.22397832467825693,
+          "recall": 0.32176451508271164,
+          "fpr": 0.04019977075487146,
+          "cost": 226285
+        }
+      }
+    },
+    {
+      "delay_days": 60,
+      "mature_rows": 320787,
+      "naive_censored_frauds": 3627,
+      "naive_censored_share": 0.28230074719800746,
+      "maturity_aware": {
+        "pr_auc": 0.2260833902333987,
+        "brier": 0.030044888721753517,
+        "threshold": 0.042580657260911904,
+        "mean_predicted_risk": 0.037358336384841324,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 1.0733826776859,
+        "online": {
+          "reviewed": 19557,
+          "tp": 2017,
+          "fp": 17540,
+          "fn": 1066,
+          "precision": 0.1031344275706908,
+          "recall": 0.6542328900421667,
+          "fpr": 0.20515099768415634,
+          "cost": 194300
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 1026,
+          "fp": 3403,
+          "fn": 2057,
+          "precision": 0.231655001128923,
+          "recall": 0.33279273434965945,
+          "fpr": 0.039802100633932955,
+          "cost": 222715
+        }
+      },
+      "naive_right_censored": {
+        "pr_auc": 0.1999743631292798,
+        "brier": 0.034576602504972895,
+        "threshold": 0.05530922291617543,
+        "mean_predicted_risk": 0.0007886267887637539,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 0.022658887309595227,
+        "online": {
+          "reviewed": 2,
+          "tp": 2,
+          "fp": 0,
+          "fn": 3081,
+          "precision": 1.0,
+          "recall": 0.0006487187804086928,
+          "fpr": 0.0,
+          "cost": 308100
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 991,
+          "fp": 3438,
+          "fn": 2092,
+          "precision": 0.22375254007676676,
+          "recall": 0.3214401556925073,
+          "fpr": 0.04021146693489906,
+          "cost": 226390
+        }
+      }
+    },
+    {
+      "delay_days": 90,
+      "mature_rows": 227575,
+      "naive_censored_frauds": 5713,
+      "naive_censored_share": 0.44466064757160645,
+      "maturity_aware": {
+        "pr_auc": 0.22329187662886213,
+        "brier": 0.030317070485474044,
+        "threshold": 0.04525911832381244,
+        "mean_predicted_risk": 0.040168388149683015,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 1.1541213073912004,
+        "online": {
+          "reviewed": 19929,
+          "tp": 1963,
+          "fp": 17966,
+          "fn": 1120,
+          "precision": 0.09849967384213959,
+          "recall": 0.6367174829711321,
+          "fpr": 0.21013357037591524,
+          "cost": 201830
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 1041,
+          "fp": 3388,
+          "fn": 2042,
+          "precision": 0.23504177015127567,
+          "recall": 0.33765812520272465,
+          "fpr": 0.03962665793351891,
+          "cost": 221140
+        }
+      },
+      "naive_right_censored": {
+        "pr_auc": 0.18457603622824248,
+        "brier": 0.03463551659049603,
+        "threshold": 0.043697526376236195,
+        "mean_predicted_risk": 0.0008484422585916117,
+        "actual_fraud_rate": 0.03480430340592226,
+        "calibration_ratio": 0.024377510122706312,
+        "online": {
+          "reviewed": 0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 3083,
+          "precision": 0,
+          "recall": 0.0,
+          "fpr": 0.0,
+          "cost": 308300
+        },
+        "queue_5pct": {
+          "reviewed": 4429,
+          "tp": 944,
+          "fp": 3485,
+          "fn": 2139,
+          "precision": 0.2131406638067284,
+          "recall": 0.306195264352903,
+          "fpr": 0.0407611873961964,
+          "cost": 231325
+        }
+      }
+    }
+  ],
+  "sha256": "3a5c83ab6b3cc13dcabe5ffa9f522307fd5f7f7b6e6f6a60c32284ca6283d642"
+}

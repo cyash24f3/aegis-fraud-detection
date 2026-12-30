@@ -1,0 +1,678 @@
+{
+  "as_of": 181,
+  "label_delay_days": 30,
+  "fit_days": 60,
+  "calibration_days": 10,
+  "test_days": 14,
+  "rows": 121164,
+  "frauds": 4591,
+  "columns": [
+    "amount",
+    "fraction",
+    "hour_sin",
+    "hour_cos",
+    "credit",
+    "address_missing",
+    "gmail",
+    "email_missing",
+    "email_mismatch",
+    "visa",
+    "mastercard",
+    "american express",
+    "discover",
+    "product_W",
+    "product_C",
+    "product_H",
+    "product_R",
+    "product_S",
+    "count_1h",
+    "count_24h",
+    "spend_24h",
+    "gap_minutes",
+    "amount_ratio",
+    "repeat_amount",
+    "entity_count_7d",
+    "entity_count_30d",
+    "entity_spend_7d",
+    "entity_spend_30d",
+    "entity_amount_ratio_30d",
+    "entity_burst_24h_30d",
+    "entity_gap_hours",
+    "entity_amount_count_7d",
+    "entity_amount_count_30d",
+    "entity_amount_share_7d",
+    "amount_count_24h",
+    "amount_count_7d",
+    "amount_count_30d",
+    "amount_gap_hours",
+    "amount_distinct_cards_24h",
+    "amount_distinct_cards_7d",
+    "card_count_7d",
+    "card_count_30d",
+    "card_gap_hours",
+    "card_distinct_addrs_30d",
+    "card_distinct_emails_30d",
+    "card_distinct_products_30d",
+    "addr_distinct_cards_7d",
+    "addr_distinct_cards_30d",
+    "addr_card_density_7d",
+    "addr_email_distinct_cards_7d",
+    "addr_email_distinct_cards_30d",
+    "email_card_density_7d",
+    "entity_mature_count",
+    "entity_known_frauds",
+    "entity_smoothed_rate",
+    "amount_mature_count",
+    "amount_known_frauds",
+    "amount_smoothed_rate",
+    "entity_amount_mature_count",
+    "entity_amount_known_frauds",
+    "entity_amount_smoothed_rate"
+  ],
+  "folds": [
+    {
+      "fit_start": 9,
+      "calibration_start": 69,
+      "label_cutoff": 79,
+      "test_start": 109,
+      "test_end": 123,
+      "fit_rows": 218777,
+      "calibration_rows": 30162,
+      "pending_rows": 96415,
+      "rows": 43117,
+      "frauds": 1926,
+      "baseline": {
+        "ap": 0.17611620957478724,
+        "brier": 0.03995504051486829,
+        "queues": {
+          "1": {
+            "reviewed": 426,
+            "tp": 135,
+            "fp": 291,
+            "fn": 1791,
+            "precision": 0.31690140845070425,
+            "recall": 0.07009345794392523,
+            "fpr": 0.007064650044912723,
+            "cost": 180555
+          },
+          "2": {
+            "reviewed": 857,
+            "tp": 236,
+            "fp": 621,
+            "fn": 1690,
+            "precision": 0.27537922987164526,
+            "recall": 0.122533748701973,
+            "fpr": 0.015076108858731277,
+            "cost": 172105
+          },
+          "5": {
+            "reviewed": 2150,
+            "tp": 473,
+            "fp": 1677,
+            "fn": 1453,
+            "precision": 0.22,
+            "recall": 0.24558670820353062,
+            "fpr": 0.04071277706295064,
+            "cost": 153685
+          },
+          "10": {
+            "reviewed": 4306,
+            "tp": 753,
+            "fp": 3553,
+            "fn": 1173,
+            "precision": 0.17487227124941943,
+            "recall": 0.3909657320872274,
+            "fpr": 0.08625670656211308,
+            "cost": 135065
+          }
+        }
+      },
+      "activity": {
+        "ap": 0.28679529957406497,
+        "brier": 0.036903408039079454,
+        "queues": {
+          "1": {
+            "reviewed": 426,
+            "tp": 240,
+            "fp": 186,
+            "fn": 1686,
+            "precision": 0.5633802816901409,
+            "recall": 0.12461059190031153,
+            "fpr": 0.004515549513243184,
+            "cost": 169530
+          },
+          "2": {
+            "reviewed": 857,
+            "tp": 380,
+            "fp": 477,
+            "fn": 1546,
+            "precision": 0.44340723453908987,
+            "recall": 0.19730010384215993,
+            "fpr": 0.011580199558155908,
+            "cost": 156985
+          },
+          "5": {
+            "reviewed": 2150,
+            "tp": 645,
+            "fp": 1505,
+            "fn": 1281,
+            "precision": 0.3,
+            "recall": 0.3348909657320872,
+            "fpr": 0.03653710762059673,
+            "cost": 135625
+          },
+          "10": {
+            "reviewed": 4306,
+            "tp": 905,
+            "fp": 3401,
+            "fn": 1021,
+            "precision": 0.21017185322805387,
+            "recall": 0.4698857736240914,
+            "fpr": 0.08256658007817241,
+            "cost": 119105
+          }
+        }
+      },
+      "challenger": {
+        "ap": 0.29540475509101993,
+        "brier": 0.036720213762704575,
+        "queues": {
+          "1": {
+            "reviewed": 426,
+            "tp": 241,
+            "fp": 185,
+            "fn": 1685,
+            "precision": 0.5657276995305164,
+            "recall": 0.12512980269989615,
+            "fpr": 0.0044912723653225215,
+            "cost": 169425
+          },
+          "2": {
+            "reviewed": 857,
+            "tp": 389,
+            "fp": 468,
+            "fn": 1537,
+            "precision": 0.4539089848308051,
+            "recall": 0.2019730010384216,
+            "fpr": 0.011361705226869948,
+            "cost": 156040
+          },
+          "5": {
+            "reviewed": 2150,
+            "tp": 686,
+            "fp": 1464,
+            "fn": 1240,
+            "precision": 0.31906976744186044,
+            "recall": 0.3561786085150571,
+            "fpr": 0.03554174455584958,
+            "cost": 131320
+          },
+          "10": {
+            "reviewed": 4306,
+            "tp": 988,
+            "fp": 3318,
+            "fn": 938,
+            "precision": 0.229447282861124,
+            "recall": 0.5129802699896158,
+            "fpr": 0.08055157680075745,
+            "cost": 110390
+          }
+        }
+      }
+    },
+    {
+      "fit_start": 23,
+      "calibration_start": 83,
+      "label_cutoff": 93,
+      "test_start": 123,
+      "test_end": 137,
+      "fit_rows": 192647,
+      "calibration_rows": 34927,
+      "pending_rows": 93880,
+      "rows": 40782,
+      "frauds": 1460,
+      "baseline": {
+        "ap": 0.18782391154274114,
+        "brier": 0.03160639952539297,
+        "queues": {
+          "1": {
+            "reviewed": 402,
+            "tp": 144,
+            "fp": 258,
+            "fn": 1316,
+            "precision": 0.3582089552238806,
+            "recall": 0.09863013698630137,
+            "fpr": 0.006561212552769442,
+            "cost": 132890
+          },
+          "2": {
+            "reviewed": 809,
+            "tp": 261,
+            "fp": 548,
+            "fn": 1199,
+            "precision": 0.3226205191594561,
+            "recall": 0.17876712328767122,
+            "fpr": 0.013936218910533543,
+            "cost": 122640
+          },
+          "5": {
+            "reviewed": 2033,
+            "tp": 457,
+            "fp": 1576,
+            "fn": 1003,
+            "precision": 0.22479094933595672,
+            "recall": 0.313013698630137,
+            "fpr": 0.04007934489598698,
+            "cost": 108180
+          },
+          "10": {
+            "reviewed": 4071,
+            "tp": 691,
+            "fp": 3380,
+            "fn": 769,
+            "precision": 0.16973716531564725,
+            "recall": 0.47328767123287674,
+            "fpr": 0.0859569706525609,
+            "cost": 93800
+          }
+        }
+      },
+      "activity": {
+        "ap": 0.2932537563723948,
+        "brier": 0.029417302596536764,
+        "queues": {
+          "1": {
+            "reviewed": 402,
+            "tp": 228,
+            "fp": 174,
+            "fn": 1232,
+            "precision": 0.5671641791044776,
+            "recall": 0.15616438356164383,
+            "fpr": 0.004425003814658461,
+            "cost": 124070
+          },
+          "2": {
+            "reviewed": 809,
+            "tp": 341,
+            "fp": 468,
+            "fn": 1119,
+            "precision": 0.4215080346106304,
+            "recall": 0.23356164383561645,
+            "fpr": 0.011901734398046895,
+            "cost": 114240
+          },
+          "5": {
+            "reviewed": 2033,
+            "tp": 538,
+            "fp": 1495,
+            "fn": 922,
+            "precision": 0.26463354648303,
+            "recall": 0.3684931506849315,
+            "fpr": 0.03801942932709425,
+            "cost": 99675
+          },
+          "10": {
+            "reviewed": 4071,
+            "tp": 717,
+            "fp": 3354,
+            "fn": 743,
+            "precision": 0.1761238025055269,
+            "recall": 0.4910958904109589,
+            "fpr": 0.08529576318600275,
+            "cost": 91070
+          }
+        }
+      },
+      "challenger": {
+        "ap": 0.3466099209552955,
+        "brier": 0.02815763445903211,
+        "queues": {
+          "1": {
+            "reviewed": 402,
+            "tp": 255,
+            "fp": 147,
+            "fn": 1205,
+            "precision": 0.6343283582089553,
+            "recall": 0.17465753424657535,
+            "fpr": 0.003738365291694217,
+            "cost": 121235
+          },
+          "2": {
+            "reviewed": 809,
+            "tp": 387,
+            "fp": 422,
+            "fn": 1073,
+            "precision": 0.4783683559950556,
+            "recall": 0.2650684931506849,
+            "fpr": 0.010731905803367072,
+            "cost": 109410
+          },
+          "5": {
+            "reviewed": 2033,
+            "tp": 628,
+            "fp": 1405,
+            "fn": 832,
+            "precision": 0.308903098868667,
+            "recall": 0.4301369863013699,
+            "fpr": 0.03573063425054677,
+            "cost": 90225
+          },
+          "10": {
+            "reviewed": 4071,
+            "tp": 818,
+            "fp": 3253,
+            "fn": 642,
+            "precision": 0.2009334315892901,
+            "recall": 0.5602739726027397,
+            "fpr": 0.08272722648898835,
+            "cost": 80465
+          }
+        }
+      }
+    },
+    {
+      "fit_start": 37,
+      "calibration_start": 97,
+      "label_cutoff": 107,
+      "test_start": 137,
+      "test_end": 151,
+      "fit_rows": 185819,
+      "calibration_rows": 31258,
+      "pending_rows": 88995,
+      "rows": 37265,
+      "frauds": 1205,
+      "baseline": {
+        "ap": 0.12795488802113583,
+        "brier": 0.029834981619422128,
+        "queues": {
+          "1": {
+            "reviewed": 366,
+            "tp": 94,
+            "fp": 272,
+            "fn": 1111,
+            "precision": 0.2568306010928962,
+            "recall": 0.07800829875518672,
+            "fpr": 0.007542983915696062,
+            "cost": 112460
+          },
+          "2": {
+            "reviewed": 739,
+            "tp": 159,
+            "fp": 580,
+            "fn": 1046,
+            "precision": 0.21515561569688768,
+            "recall": 0.13195020746887967,
+            "fpr": 0.01608430393788131,
+            "cost": 107500
+          },
+          "5": {
+            "reviewed": 1857,
+            "tp": 306,
+            "fp": 1551,
+            "fn": 899,
+            "precision": 0.16478190630048464,
+            "recall": 0.25394190871369293,
+            "fpr": 0.04301164725457571,
+            "cost": 97655
+          },
+          "10": {
+            "reviewed": 3719,
+            "tp": 466,
+            "fp": 3253,
+            "fn": 739,
+            "precision": 0.1253025006722237,
+            "recall": 0.3867219917012448,
+            "fpr": 0.09021075984470327,
+            "cost": 90165
+          }
+        }
+      },
+      "activity": {
+        "ap": 0.20587996441799758,
+        "brier": 0.028719517726017614,
+        "queues": {
+          "1": {
+            "reviewed": 366,
+            "tp": 155,
+            "fp": 211,
+            "fn": 1050,
+            "precision": 0.42349726775956287,
+            "recall": 0.12863070539419086,
+            "fpr": 0.005851358846367166,
+            "cost": 106055
+          },
+          "2": {
+            "reviewed": 739,
+            "tp": 229,
+            "fp": 510,
+            "fn": 976,
+            "precision": 0.30987821380243574,
+            "recall": 0.1900414937759336,
+            "fpr": 0.014143094841930116,
+            "cost": 100150
+          },
+          "5": {
+            "reviewed": 1857,
+            "tp": 376,
+            "fp": 1481,
+            "fn": 829,
+            "precision": 0.20247711362412493,
+            "recall": 0.3120331950207469,
+            "fpr": 0.04107043815862452,
+            "cost": 90305
+          },
+          "10": {
+            "reviewed": 3719,
+            "tp": 540,
+            "fp": 3179,
+            "fn": 665,
+            "precision": 0.1452003226673837,
+            "recall": 0.44813278008298757,
+            "fpr": 0.08815862451469772,
+            "cost": 82395
+          }
+        }
+      },
+      "challenger": {
+        "ap": 0.2672795667886137,
+        "brier": 0.02717121208136518,
+        "queues": {
+          "1": {
+            "reviewed": 366,
+            "tp": 194,
+            "fp": 172,
+            "fn": 1011,
+            "precision": 0.5300546448087432,
+            "recall": 0.16099585062240665,
+            "fpr": 0.0047698280643372155,
+            "cost": 101960
+          },
+          "2": {
+            "reviewed": 739,
+            "tp": 282,
+            "fp": 457,
+            "fn": 923,
+            "precision": 0.38159675236806495,
+            "recall": 0.23402489626556017,
+            "fpr": 0.012673322240709928,
+            "cost": 94585
+          },
+          "5": {
+            "reviewed": 1857,
+            "tp": 443,
+            "fp": 1414,
+            "fn": 762,
+            "precision": 0.23855681206246634,
+            "recall": 0.36763485477178426,
+            "fpr": 0.03921242373821409,
+            "cost": 83270
+          },
+          "10": {
+            "reviewed": 3719,
+            "tp": 602,
+            "fp": 3117,
+            "fn": 603,
+            "precision": 0.16187147082549072,
+            "recall": 0.4995850622406639,
+            "fpr": 0.08643926788685524,
+            "cost": 75885
+          }
+        }
+      }
+    }
+  ],
+  "pooled": {
+    "baseline": {
+      "ap": 0.16456244801239067,
+      "brier": 0.03403250352721862,
+      "queues": {
+        "1": {
+          "reviewed": 1194,
+          "tp": 373,
+          "fp": 821,
+          "fn": 4218,
+          "precision": 0.31239530988274705,
+          "recall": 0.08124591592245699,
+          "fpr": 0.007042797217194376,
+          "cost": 425905
+        },
+        "2": {
+          "reviewed": 2405,
+          "tp": 656,
+          "fp": 1749,
+          "fn": 3935,
+          "precision": 0.2727650727650728,
+          "recall": 0.142888259638423,
+          "fpr": 0.015003474217872063,
+          "cost": 402245
+        },
+        "5": {
+          "reviewed": 6040,
+          "tp": 1236,
+          "fp": 4804,
+          "fn": 3355,
+          "precision": 0.20463576158940397,
+          "recall": 0.2692223916358092,
+          "fpr": 0.041210228783680615,
+          "cost": 359520
+        },
+        "10": {
+          "reviewed": 12096,
+          "tp": 1910,
+          "fp": 10186,
+          "fn": 2681,
+          "precision": 0.15790343915343916,
+          "recall": 0.4160313657155304,
+          "fpr": 0.0873787240613178,
+          "cost": 319030
+        }
+      }
+    },
+    "activity": {
+      "ap": 0.2652412226474967,
+      "brier": 0.031866672501510325,
+      "queues": {
+        "1": {
+          "reviewed": 1194,
+          "tp": 623,
+          "fp": 571,
+          "fn": 3968,
+          "precision": 0.5217755443886097,
+          "recall": 0.13570028316270966,
+          "fpr": 0.004898218283822154,
+          "cost": 399655
+        },
+        "2": {
+          "reviewed": 2405,
+          "tp": 950,
+          "fp": 1455,
+          "fn": 3641,
+          "precision": 0.39501039501039503,
+          "recall": 0.20692659551296014,
+          "fpr": 0.01248144939222633,
+          "cost": 371375
+        },
+        "5": {
+          "reviewed": 6040,
+          "tp": 1559,
+          "fp": 4481,
+          "fn": 3032,
+          "precision": 0.25811258278145693,
+          "recall": 0.3395774341102156,
+          "fpr": 0.0384394328017637,
+          "cost": 325605
+        },
+        "10": {
+          "reviewed": 12096,
+          "tp": 2162,
+          "fp": 9934,
+          "fn": 2429,
+          "precision": 0.1787367724867725,
+          "recall": 0.4709213678937051,
+          "fpr": 0.0852169884964786,
+          "cost": 292570
+        }
+      }
+    },
+    "challenger": {
+      "ap": 0.30130132062309445,
+      "brier": 0.030901301735885685,
+      "queues": {
+        "1": {
+          "reviewed": 1194,
+          "tp": 690,
+          "fp": 504,
+          "fn": 3901,
+          "precision": 0.5778894472361809,
+          "recall": 0.15029405358309736,
+          "fpr": 0.004323471129678399,
+          "cost": 392620
+        },
+        "2": {
+          "reviewed": 2405,
+          "tp": 1058,
+          "fp": 1347,
+          "fn": 3533,
+          "precision": 0.43991683991683994,
+          "recall": 0.2304508821607493,
+          "fpr": 0.01155499129300953,
+          "cost": 360035
+        },
+        "5": {
+          "reviewed": 6040,
+          "tp": 1757,
+          "fp": 4283,
+          "fn": 2834,
+          "precision": 0.29089403973509936,
+          "recall": 0.38270529296449574,
+          "fpr": 0.0367409262865329,
+          "cost": 304815
+        },
+        "10": {
+          "reviewed": 12096,
+          "tp": 2408,
+          "fp": 9688,
+          "fn": 2183,
+          "precision": 0.19907407407407407,
+          "recall": 0.5245044652581137,
+          "fpr": 0.08310672282604034,
+          "cost": 266740
+        }
+      }
+    }
+  },
+  "gate": {
+    "wins_at_5": 3,
+    "checks": {
+      "complete_folds": true,
+      "majority_wins_at_5": true,
+      "gain_at_5_at_least_1pp": true,
+      "no_budget_regression": true,
+      "no_ap_regression": true,
+      "brier_tolerance": true,
+      "latest_fold_noninferior": true
+    },
+    "passed": true
+  },
+  "sha256": "3a5c83ab6b3cc13dcabe5ffa9f522307fd5f7f7b6e6f6a60c32284ca6283d642"
+}

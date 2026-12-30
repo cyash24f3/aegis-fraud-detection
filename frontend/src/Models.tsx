@@ -1,4 +1,6 @@
+import { Backtest, LoadTests, Maturity } from "./Backtest";
 import { Capacity } from "./Capacity";
+import { FeedbackMonitor } from "./Feedback";
 import {
   CartesianGrid,
   Line,
@@ -24,7 +26,8 @@ export function Models({ model: m }: { model: Model }) {
           {m.objective === "cost"
             ? "validation cost"
             : "validation average precision"}{" "}
-          between the two baseline boosted trees. Review begins at{" "}
+          between the two full-feature boosted trees (52 point-in-time
+          multi-horizon &amp; cross-entity features). Review begins at{" "}
           {pct(m.threshold)} probability, minimizing validation cost at{" "}
           {m.fp_cost} units per false alarm and {m.fn_cost} per missed fraud
           {m.review_budget
@@ -42,6 +45,8 @@ export function Models({ model: m }: { model: Model }) {
           ))}
         </div>
       </article>
+      <Backtest />
+      <Maturity />
       <Capacity />
       <article className="table">
         <div className="tableHead">
@@ -128,31 +133,41 @@ export function Models({ model: m }: { model: Model }) {
 }
 export function Monitoring({ tick, demo }: { tick: number; demo?: boolean }) {
   const { data: d, error } = useApi<Drift>("drift", tick);
-  if (!d?.scores) return <article>{error || d?.state || "Loading…"}</article>;
   return (
-    <article>
-      <h2>Feature drift · {pct(d.share, 1)} flagged</h2>
-      <p>
-        {demo ? "Evidently compared the last" : "Evidently compares the latest"}{" "}
-        {num(d.rows)} {demo ? "synthetic events in this snapshot" : "events"}{" "}
-        with the training sample using Jensen–Shannon distance. The tick marks
-        the alert threshold of 0.10. Bars extend to 0.25. Last checked{" "}
-        {new Date(d.checked).toLocaleString()} · {d.version}
-      </p>
-      {Object.entries(d.scores)
-        .sort((a, b) => b[1] - a[1])
-        .map(([k, v]) => (
-          <div className="driver drift" key={k}>
-            <span>{k.replaceAll("_", " ")}</span>
-            <div>
-              <div
-                className={v >= 0.1 ? "bad" : "safe"}
-                style={{ width: Math.min(100, v * 400) + "%" }}
-              />
-            </div>
-            <b>{v.toFixed(4)}</b>
-          </div>
-        ))}
-    </article>
+    <>
+      <FeedbackMonitor tick={tick} />
+      <LoadTests />
+      {!d?.scores ? (
+        <article>{error || d?.state || "Loading…"}</article>
+      ) : (
+        <article>
+          <h2>Feature drift · {pct(d.share, 1)} flagged</h2>
+          <p>
+            {demo
+              ? "Evidently compared the last"
+              : "Evidently compares the latest"}{" "}
+            {num(d.rows)} {demo ? "synthetic events in this snapshot" : "events"}{" "}
+            with the training sample using Jensen–Shannon distance. The tick
+            marks the alert threshold of 0.10. Bars extend to 0.25. Last checked{" "}
+            {new Date(d.checked).toLocaleString()} · {d.version}
+          </p>
+          {Object.entries(d.scores)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 24)
+            .map(([k, v]) => (
+              <div className="driver drift" key={k}>
+                <span>{k.replaceAll("_", " ")}</span>
+                <div>
+                  <div
+                    className={v >= 0.1 ? "bad" : "safe"}
+                    style={{ width: Math.min(100, v * 400) + "%" }}
+                  />
+                </div>
+                <b>{v.toFixed(4)}</b>
+              </div>
+            ))}
+        </article>
+      )}
+    </>
   );
 }

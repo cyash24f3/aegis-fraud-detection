@@ -15,6 +15,7 @@ import {
   clock,
   day,
   Detail,
+  FeedbackOutcome,
   applyPolicy,
   dollars,
   network,
@@ -282,12 +283,15 @@ export function Drawer({
   );
   const [result, set] = useState<Detail>(),
     [busy, wait] = useState(false),
-    [failure, fail] = useState("");
+    [failure, fail] = useState(""),
+    [outcome, setOutcome] = useState<FeedbackOutcome | null>(null),
+    [fbBusy, setFbBusy] = useState(false);
   const original = id ? data : result;
   const tx = original && applyPolicy(original, cutoff);
-  const values = Object.entries(tx?.contributions || {}).sort(
-    (a, b) => Math.abs(b[1]) - Math.abs(a[1]),
-  );
+  const recordedOutcome = outcome ?? tx?.feedback ?? null;
+  const values = Object.entries(tx?.contributions || {})
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .slice(0, 14);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement;
@@ -360,6 +364,82 @@ export function Drawer({
                 </div>
               ))}
             </dl>
+            {id && (
+              <div className="feedback-box">
+                <div className="row spread">
+                  <b>Delayed outcome</b>
+                  {recordedOutcome ? (
+                    <span
+                      className={
+                        "pill " + (recordedOutcome.fraud ? "Review" : "Approve")
+                      }
+                    >
+                      {recordedOutcome.fraud ? "Confirmed fraud" : "Legitimate"}{" "}
+                      · +{recordedOutcome.delay_days}d (
+                      {recordedOutcome.source.replaceAll("_", " ")})
+                    </span>
+                  ) : (
+                    <span>Pending chargeback maturity</span>
+                  )}
+                </div>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    disabled={fbBusy}
+                    onClick={async () => {
+                      setFbBusy(true);
+                      fail("");
+                      try {
+                        setOutcome(
+                          await request<FeedbackOutcome>("feedback", {
+                            id: tx.id,
+                            fraud: true,
+                            reported_ts: tx.ts + 35 * 86400,
+                            source: "chargeback",
+                            override: true,
+                          }),
+                        );
+                        scored();
+                      } catch (e) {
+                        fail((e as Error).message);
+                      } finally {
+                        setFbBusy(false);
+                      }
+                    }}
+                  >
+                    Mark chargeback (+35d)
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    disabled={fbBusy}
+                    onClick={async () => {
+                      setFbBusy(true);
+                      fail("");
+                      try {
+                        setOutcome(
+                          await request<FeedbackOutcome>("feedback", {
+                            id: tx.id,
+                            fraud: false,
+                            reported_ts: tx.ts + 2 * 86400,
+                            source: "analyst_review",
+                            override: true,
+                          }),
+                        );
+                        scored();
+                      } catch (e) {
+                        fail((e as Error).message);
+                      } finally {
+                        setFbBusy(false);
+                      }
+                    }}
+                  >
+                    Mark cleared (+2d)
+                  </button>
+                </div>
+              </div>
+            )}
             <h2>Prediction drivers</h2>
             <p>
               TreeSHAP contributions to the raw model score. Orange raises risk

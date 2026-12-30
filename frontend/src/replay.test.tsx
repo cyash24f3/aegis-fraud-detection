@@ -123,3 +123,96 @@ it("keeps the weekly buckets aligned with the final event while excluding future
   expect(completed.series[23].count).toBe(1);
   expect(completed).toEqual(replayWindow(rows, 168));
 });
+
+it("compares matched rolling periods, 30-day delay, maturity study, and feedback metrics", async () => {
+  const { Backtest, LoadTests, Maturity } = await import("./Backtest");
+  const { FeedbackMonitor } = await import("./Feedback");
+  const report = (name: string) =>
+    JSON.parse(readFileSync("../reports/" + name + ".json", "utf8"));
+  const fbMetrics = {
+    total_transactions: 100,
+    labeled: 40,
+    coverage: 0.4,
+    tp: 6,
+    fp: 4,
+    tn: 28,
+    fn: 2,
+    realized_precision: 0.6,
+    realized_recall: 0.75,
+    realized_fpr: 0.125,
+    realized_cost: 220,
+    mean_predicted_risk: 0.18,
+    realized_fraud_rate: 0.2,
+    median_delay_days: 34.5,
+    p95_delay_days: 68.0,
+    by_source: { chargeback: { count: 8, frauds: 8, median_delay_days: 42.0 } },
+    by_delay_bucket: {
+      "0-7d": { labeled: 10, frauds: 2, reviewed: 3, tp: 2, fp: 1, fn: 0, precision: 2 / 3, recall: 1.0 },
+      "30-60d": { labeled: 30, frauds: 6, reviewed: 7, tp: 4, fp: 3, fn: 2, precision: 4 / 7, recall: 4 / 6 },
+    },
+    series: [
+      {
+        day: 1,
+        transactions: 50,
+        labeled: 40,
+        coverage: 0.8,
+        frauds: 8,
+        reviewed: 10,
+        tp: 6,
+        fp: 4,
+        fn: 2,
+        precision: 0.6,
+        recall: 0.75,
+        mean_risk: 0.18,
+        realized_rate: 0.2,
+        median_delay_days: 34.5,
+      },
+    ],
+  };
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path.includes("load-tests"))
+        return new Response(
+          JSON.stringify([report("stream-load"), report("stream-stress")]),
+        );
+      if (path.includes("maturity"))
+        return new Response(JSON.stringify(report("maturity")));
+      if (path.includes("feedback/metrics"))
+        return new Response(JSON.stringify(fbMetrics));
+      if (path.endsWith("=7"))
+        return new Response(JSON.stringify(report("rolling-7d")));
+      if (path.endsWith("=30"))
+        return new Response(JSON.stringify(report("rolling-30d")));
+      return new Response(JSON.stringify(report("rolling")));
+    }),
+  );
+  render(
+    <>
+      <Backtest />
+      <Maturity />
+      <FeedbackMonitor tick={0} />
+      <LoadTests />
+    </>,
+  );
+  await screen.findByText("30.66%");
+  expect(screen.getByText(/caught 3,153 frauds/)).toBeTruthy();
+  fireEvent.click(screen.getByText("1%"));
+  expect(screen.getByText("60.50%")).toBeTruthy();
+  fireEvent.click(screen.getByText("30-day delay"));
+  await screen.findByText(/simulated 30-day wait/);
+  expect(screen.getByText(/Chargeback maturity delay/)).toBeTruthy();
+  expect(screen.getByText("90 days")).toBeTruthy();
+  expect(screen.getByText(/Delayed feedback/)).toBeTruthy();
+  expect(screen.getByText("34.5d")).toBeTruthy();
+  expect(screen.getByText(/Redpanda load tests/)).toBeTruthy();
+  expect(screen.getByText("355.2 ms")).toBeTruthy();
+});

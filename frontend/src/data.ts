@@ -18,12 +18,24 @@ export interface Tx {
   version: string;
   product: string;
 }
+export interface FeedbackOutcome {
+  id: string;
+  fraud: boolean;
+  reported_ts: number;
+  tx_ts: number;
+  delay_days: number;
+  source: "chargeback" | "analyst_review" | "customer_dispute" | "cleared";
+  decision: string;
+  risk: number;
+  demo_preview?: boolean;
+}
 export interface Detail extends Tx {
   entity: string;
   threshold: number;
   contributions: Record<string, number>;
   features: number[];
   base: number;
+  feedback?: FeedbackOutcome | null;
 }
 export interface Score {
   validation_ap: number;
@@ -56,6 +68,48 @@ export interface Drift {
   share: number;
   scores: Record<string, number>;
   version: string;
+}
+export interface FeedbackGroup {
+  labeled: number;
+  frauds: number;
+  reviewed: number;
+  tp: number;
+  fp: number;
+  fn: number;
+  precision: number | null;
+  recall: number | null;
+}
+export interface FeedbackDay extends FeedbackGroup {
+  day: number;
+  transactions: number;
+  coverage: number;
+  mean_risk: number | null;
+  realized_rate: number | null;
+  median_delay_days: number | null;
+}
+export interface FeedbackMetrics {
+  demo?: boolean;
+  total_transactions: number;
+  labeled: number;
+  coverage: number;
+  tp: number;
+  fp: number;
+  tn: number;
+  fn: number;
+  realized_precision: number | null;
+  realized_recall: number | null;
+  realized_fpr: number | null;
+  realized_cost: number;
+  mean_predicted_risk: number | null;
+  realized_fraud_rate: number | null;
+  median_delay_days: number | null;
+  p95_delay_days: number | null;
+  by_source: Record<
+    string,
+    { count: number; frauds: number; median_delay_days: number }
+  >;
+  by_delay_bucket: Record<string, FeedbackGroup>;
+  series: FeedbackDay[];
 }
 
 export async function request<T>(path: string, body?: object): Promise<T> {

@@ -8,7 +8,6 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from uuid import uuid4
 
 import pytest
 import redis
@@ -17,6 +16,8 @@ from sqlalchemy import select
 
 from fraud import stream
 from fraud.demo import RELEASE, samples
+from fraud.features import COLUMNS
+from fraud.load import isolated_services
 from fraud.model import Scorer
 from fraud.store import Conflict, Store, events
 
@@ -25,16 +26,8 @@ from fraud.store import Conflict, Store, events
 def services(request):
     if not request.config.getoption("--services"):
         pytest.skip("Run make integration with Docker")
-    prefix = ["docker", "compose", "-p", "aegis-check-" + uuid4().hex[:10], "-f", "tests/services.yaml"]
-
-    def compose(*args):
-        return subprocess.check_output([*prefix, *args], text=True).strip()
-
-    try:
-        compose("up", "-d", "--wait", "--wait-timeout", "90")
+    with isolated_services() as compose:
         yield compose
-    finally:
-        compose("down", "--volumes", "--timeout", "5")
 
 
 @pytest.fixture
@@ -68,11 +61,17 @@ def test_concurrent_duplicates_and_cache_recovery(store, services):
     assert store.score(tx, scorer) == (results[0][0], False)
     other = dict(tx, id="after", ts=tx["ts"] + 1)
     saved, fresh = store.score(other, scorer)
-    assert fresh and saved["features"][-5] == 1
+    assert fresh and saved["features"][COLUMNS.index("count_24h")] == 1
     assert store.cache.get("aegis:event:after")
     assert store.score(other, scorer) == (saved, False)
     assert store.search(tx["id"], "", 5, 0, 0)["total"] == 1
     assert sum(b["count"] for b in store.overview(1)["series"]) == 2
+    fb, fb_fresh = store.record_feedback(
+        {"id": tx["id"], "fraud": True, "reported_ts": tx["ts"] + 35 * 86400, "source": "chargeback"}
+    )
+    assert fb_fresh and fb["delay_days"] == 35.0
+    fb_metrics = store.feedback_metrics()
+    assert fb_metrics["labeled"] == 1 and fb_metrics["total_transactions"] == 2
 
 
 def test_consumer_redelivery_after_post_commit_failure(store, monkeypatch):
