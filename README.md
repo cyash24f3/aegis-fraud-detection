@@ -4,9 +4,13 @@ A transaction arrives through Redpanda or HTTP. FastAPI builds point-in-time fea
 
 [Live dashboard](https://cyash24f3-aegis.onrender.com) · [Review capacity study](https://cyash24f3-aegis.onrender.com/#models) · [API](https://cyash24f3-aegis.onrender.com/docs) · [CI](https://github.com/cyash24f3/aegis-fraud-detection/actions/workflows/ci.yml)
 
+![Aegis real-time fraud risk overview dashboard](docs/aegis-overview.png)
+
 ## Render demo
 
 Choose **Start replay** on Overview. Set the speed from 1 to 100 transactions per second, drag the timeline or pause on a spike. Selecting a chart interval or opening an explanation pauses playback. Change **Review target** to see how the validation thresholds affect the chart, ledger, details and preview decisions in this browser. Exit replay to restore the original policy. Playback uses a single download of synthetic scores. Redpanda and the monitoring worker run in the local stack.
+
+![Aegis transaction details with TreeSHAP prediction drivers](docs/aegis-shap.png)
 
 [Deploy to Render](https://render.com/deploy?repo=https://github.com/cyash24f3/aegis-fraud-detection) uses [render.yaml](render.yaml) to create a single free Docker web service in Singapore. For private repositories, give the [Render GitHub app](https://github.com/apps/render/installations/new) access to the repository first. To update an existing service, deploy the new commit from its dashboard.
 
