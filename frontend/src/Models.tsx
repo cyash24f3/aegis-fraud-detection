@@ -49,7 +49,7 @@ export function Models({ model: m }: { model: Model }) {
                   "PR-AUC",
                   "ROC-AUC",
                   "Recall",
-                  "False positives",
+                  "False positive rate",
                   "Brier",
                   "Cost",
                 ].map((h) => (
@@ -106,7 +106,7 @@ export function Models({ model: m }: { model: Model }) {
               />
               <Line
                 dataKey="y"
-                stroke="#6253e9"
+                stroke="#ed5224"
                 strokeWidth={3}
                 name="Observed"
               />
@@ -125,18 +125,19 @@ export function Monitoring({ tick }: { tick: number }) {
       <h2>Feature drift · {pct(d.share, 1)} flagged</h2>
       <p>
         Evidently compares the latest {num(d.rows)} events with the training
-        sample using Jensen–Shannon distance. The alert threshold is 0.10. Last
-        checked {new Date(d.checked).toLocaleString()} · {d.version}
+        sample using Jensen–Shannon distance. The tick marks the alert threshold
+        of 0.10. Bars extend to 0.25. Last checked{" "}
+        {new Date(d.checked).toLocaleString()} · {d.version}
       </p>
       {Object.entries(d.scores)
         .sort((a, b) => b[1] - a[1])
         .map(([k, v]) => (
-          <div className="driver" key={k}>
+          <div className="driver drift" key={k}>
             <span>{k.replaceAll("_", " ")}</span>
             <div>
               <div
                 className={v >= 0.1 ? "bad" : "safe"}
-                style={{ width: v * 100 + "%" }}
+                style={{ width: Math.min(100, v * 400) + "%" }}
               />
             </div>
             <b>{v.toFixed(4)}</b>

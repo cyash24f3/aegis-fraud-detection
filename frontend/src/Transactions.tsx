@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
+  Check,
+  Flag,
+  Clock3,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -24,7 +27,7 @@ import {
 function Decision({ tx }: { tx: Tx }) {
   return (
     <span className={"pill " + tx.decision}>
-      <i />
+      {tx.decision === "Review" ? <Flag size={13} /> : <Check size={14} />}
       {tx.decision === "Review" ? "Review" : "Approved"}
     </span>
   );
@@ -33,10 +36,14 @@ function Decision({ tx }: { tx: Tx }) {
 export function Transactions({
   recent,
   start,
+  end,
+  clear,
   tick,
   inspect,
 }: {
   recent: boolean;
+  end?: number;
+  clear: () => void;
   start: number;
   tick: number;
   inspect: (id: string) => void;
@@ -45,34 +52,70 @@ export function Transactions({
     [filter, set] = useState(""),
     [offset, move] = useState(0);
   const limit = recent ? 6 : 15;
+  useEffect(() => move(0), [end]);
   const { data, error } = useApi<{ rows: Tx[]; total: number }>(
-    `transactions?start=${start}&limit=${limit}&q=${encodeURIComponent(query)}&decision=${filter}&offset=${offset}`,
+    `transactions?start=${start}${end === undefined ? "" : "&end=" + end}&limit=${limit}&q=${encodeURIComponent(query)}&decision=${filter}&offset=${offset}`,
     tick,
   );
   return (
-    <article className="table">
+    <article className="table ledger">
       <div className="row spread tableHead">
         {recent ? (
-          <>
-            <h2>Recent transactions</h2>
-            <a href="#transactions">
-              View all <ArrowRight size={15} />
-            </a>
-          </>
+          <div className="row feed">
+            <h2>
+              {end === undefined
+                ? "Recent transactions"
+                : "Selected transactions"}
+            </h2>
+            {end !== undefined && (
+              <button className="clear row" onClick={clear}>
+                <Clock3 size={14} />
+                {day(start)} · {clock(start)} – {clock(end)}
+                <X size={14} />
+              </button>
+            )}
+          </div>
         ) : (
-          <>
-            <div className="row input">
-              <Search size={17} />
-              <input
-                aria-label="Search by ID"
-                placeholder="Search transaction ID"
-                value={query}
-                onChange={(e) => {
-                  search(e.target.value);
-                  move(0);
-                }}
-              />
-            </div>
+          <div className="row input">
+            <Search size={16} />
+            <input
+              aria-label="Search by ID"
+              maxLength={64}
+              placeholder="Search transaction ID"
+              value={query}
+              onChange={(e) => {
+                search(e.target.value);
+                move(0);
+              }}
+            />
+          </div>
+        )}
+        <div className="row tools">
+          {recent ? (
+            <>
+              <div className="filter">
+                {[
+                  ["", "All"],
+                  ["Review", "Review"],
+                  ["Approve", "Approved"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    aria-pressed={filter === key}
+                    onClick={() => {
+                      set(key);
+                      move(0);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <a href="#transactions">
+                View all <ArrowRight size={15} />
+              </a>
+            </>
+          ) : (
             <label className="row input">
               <SlidersHorizontal size={15} />
               <select
@@ -88,8 +131,8 @@ export function Transactions({
                 <option value="Approve">Approved</option>
               </select>
             </label>
-          </>
-        )}
+          )}
+        </div>
       </div>
       {error && <p className="error">{error}</p>}
       <div className="scroll">
@@ -113,7 +156,9 @@ export function Transactions({
             {data?.rows.map((tx) => (
               <tr className="click" key={tx.id} onClick={() => inspect(tx.id)}>
                 <td>
-                  <button className="id">#{tx.id}</button>
+                  <button className="id" title={tx.id}>
+                    #{tx.id}
+                  </button>
                 </td>
                 <td>
                   {!recent && day(tx.ts) + " · "}
@@ -137,7 +182,10 @@ export function Transactions({
                   <b>{dollars(tx.amount)}</b>
                 </td>
                 <td>
-                  <div className="risk">
+                  <div
+                    className="risk"
+                    title="One segment per percentage point, up to 10%"
+                  >
                     <span>
                       <span
                         className={
@@ -147,7 +195,10 @@ export function Transactions({
                               ? "warn"
                               : "safe"
                         }
-                        style={{ width: Math.min(100, tx.risk * 100) + "%" }}
+                        style={{
+                          width:
+                            Math.min(100, Math.ceil(tx.risk * 100) * 10) + "%",
+                        }}
                       />
                     </span>
                     {pct(tx.risk)}
@@ -167,7 +218,7 @@ export function Transactions({
       {!data?.rows.length && (
         <p>{data ? "No matching transactions" : "Loading transactions…"}</p>
       )}
-      {!recent && data && (
+      {(!recent || end !== undefined) && data && (
         <div className="row spread tableHead">
           <span>{num(data.total)} transactions</span>
           <div className="row">
@@ -215,11 +266,39 @@ export function Drawer({
   const values = Object.entries(tx?.contributions || {}).sort(
     (a, b) => Math.abs(b[1]) - Math.abs(a[1]),
   );
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panel.current?.querySelector("button")?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, []);
   const [ref] = useState(() => "TX-" + crypto.randomUUID().slice(0, 8));
   return (
     <div className="overlay" onClick={close}>
       <article
         className="drawer"
+        ref={panel}
+        onKeyDown={(e) => {
+          if (e.key !== "Tab") return;
+          const items = e.currentTarget.querySelectorAll<HTMLElement>(
+            "button:not([disabled]),input,select",
+          );
+          if (e.shiftKey && document.activeElement === items[0]) {
+            e.preventDefault();
+            items[items.length - 1]?.focus();
+          } else if (
+            !e.shiftKey &&
+            document.activeElement === items[items.length - 1]
+          ) {
+            e.preventDefault();
+            items[0]?.focus();
+          }
+        }}
         role="dialog"
         aria-modal="true"
         aria-label="Transaction"
@@ -258,17 +337,17 @@ export function Drawer({
             </dl>
             <h2>Prediction drivers</h2>
             <p>
-              TreeSHAP contributions to the raw model score. Pink raises risk
-              and teal lowers it. Base score {tx.base.toFixed(3)}.
+              TreeSHAP contributions to the raw model score. Orange raises risk
+              and green lowers it. Base score {tx.base.toFixed(3)}.
             </p>
             {values.map(([k, v]) => (
-              <div className="driver" key={k}>
+              <div className="driver signed" key={k}>
                 <span>{k.replaceAll("_", " ")}</span>
                 <div>
                   <div
                     className={v > 0 ? "bad" : "safe"}
                     style={{
-                      width: Math.abs(v / (values[0][1] || 1)) * 100 + "%",
+                      width: Math.abs(v / (values[0][1] || 1)) * 50 + "%",
                     }}
                   />
                 </div>

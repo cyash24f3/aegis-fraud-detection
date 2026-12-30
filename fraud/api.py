@@ -79,8 +79,9 @@ def transactions(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     start: int = 0,
+    end: int | None = None,
 ):
-    return app.state.store.search(q, decision, limit, offset, start)
+    return app.state.store.search(q, decision, limit, offset, start, end)
 
 
 @app.get("/api/transactions/{event_id}")

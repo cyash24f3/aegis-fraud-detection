@@ -47,6 +47,23 @@ it("renders the replay, opens explanations, scores an event and filters the ledg
   });
   vi.stubGlobal("fetch", api);
   await import("./main");
+  await screen.findByText("#1234");
+  fireEvent.click(screen.getByRole("button", { name: /^Volume/ }));
+  expect(screen.getByText("Volume (USD)")).toBeTruthy();
+  fireEvent.click(screen.getAllByRole("button", { name: /^Filter Day/ })[0]);
+  expect(
+    api.mock.calls.some(([path]) => path.includes("start=86400&end=89999")),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  expect(
+    api.mock.calls.some(
+      ([path]) =>
+        path.includes("start=86400&end=89999") &&
+        path.includes("decision=Review"),
+    ),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Day 1 · 00:00:00/ }));
+  expect(screen.getByText("Recent transactions")).toBeTruthy();
   fireEvent.click(await screen.findByText("#1234"));
   await screen.findByText("Prediction drivers");
   fireEvent.click(screen.getByLabelText("Close"));

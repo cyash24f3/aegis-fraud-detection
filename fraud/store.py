@@ -154,8 +154,10 @@ class Store:
                 )
             return {"series": series, "end": end}
 
-    def search(self, q, decision, limit, offset, start):
+    def search(self, q, decision, limit, offset, start, end=None):
         where = [c.ts >= start]
+        if end is not None:
+            where.append(c.ts <= end)
         if q:
             where.append(c.id.contains(q, autoescape=True))
         if decision:

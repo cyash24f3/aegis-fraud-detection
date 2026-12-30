@@ -91,6 +91,8 @@ def test_idempotent_history(tmp_path):
     r, _ = store.score(dict(TX, id="next", ts=DAY + 10), Stub())
     assert r["features"] == vector(dict(TX, ts=DAY + 10), [(DAY, 30)])
     assert sum(b["count"] for b in store.overview(1)["series"]) == 2
+    assert store.search("", "", 5, 0, DAY, DAY + 9)["total"] == 1
+    assert store.search("", "", 5, 0, DAY, DAY + 10)["total"] == 2
     assert store.search("ne", "Review", 5, 0, 0)["total"] == 2
 
 

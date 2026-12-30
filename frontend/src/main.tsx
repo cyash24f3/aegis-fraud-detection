@@ -1,45 +1,32 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Activity,
-  ArrowLeftRight,
-  ArrowUpRight,
-  Boxes,
-  CalendarDays,
-  ChevronDown,
-  CodeXml,
-  Database,
-  LayoutDashboard,
-  Plus,
-  Radio,
-} from "lucide-react";
+import { ArrowUpRight, Plus, Database, BookOpen } from "lucide-react";
 import { Bucket, clock, day, Model, useApi } from "./data";
 import { Overview } from "./Overview";
 import { Drawer, Transactions } from "./Transactions";
 import { Models, Monitoring } from "./Models";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./style.css";
 
-const pages = [
-  ["Overview", LayoutDashboard],
-  ["Transactions", ArrowLeftRight],
-  ["Models", Boxes],
-  ["Monitoring", Activity],
-] as const;
+const pages = ["Overview", "Transactions", "Models", "Monitoring"];
 const pageIndex = () =>
   Math.max(
     0,
-    pages.findIndex(([p]) => "#" + p.toLowerCase() === location.hash),
+    pages.findIndex((p) => "#" + p.toLowerCase() === location.hash),
   );
 function App() {
   const [page, goto] = useState(pageIndex),
     [hours, range] = useState("24"),
     [tick, refresh] = useState(0),
     [drawer, open] = useState<string | null>(null);
+  const [interval, pin] = useState<number | null>(null);
   useEffect(() => {
     const navigate = () => {
       goto(pageIndex());
       open(null);
+      pin(null);
       window.scrollTo(0, 0);
     };
     const escape = (e: KeyboardEvent) => {
@@ -60,88 +47,87 @@ function App() {
   );
   const report = useApi<Model>("model", tick);
   const ready = overview && report.data && !error && !report.error;
+  const step = Number(hours) * 150;
   return (
     <>
-      <aside>
-        <div className="logo">
-          <svg viewBox="0 0 40 44" width="36" aria-hidden>
-            <path d="M20 1 38 8v12Q36 33 20 43 4 33 2 20V8Z" fill="#9188ff" />
-            <path d="M20 1 38 8v12Q36 33 20 43Z" fill="#6654f1" />
-            <path d="M8 26 18 11h4l10 15-7-3-5-7-5 7Z" fill="white" />
-            <path d="m15 28 5-6 5 6-5 4Z" fill="#ded9ff" />
-          </svg>
-          Aegis
-        </div>
-        <div className="eyebrow">Workspace</div>
-        <nav>
-          {pages.map(([p, Icon], i) => (
-            <a
-              key={p}
-              href={"#" + p.toLowerCase()}
-              className={page === i ? "active" : ""}
-            >
-              <Icon size={19} />
-              {p}
-            </a>
-          ))}
-        </nav>
-        <div className="bottom">
-          <a href="/docs" target="_blank" rel="noreferrer">
-            <CodeXml size={18} />
-            API docs
-            <ArrowUpRight size={15} />
+      <div className="mast">
+        <div className="wrap">
+          <a className="logo" href="#overview">
+            <img src="/aegis.svg" alt="" width="36" height="34" />
+            Aegis
           </a>
-          <div className="model">
-            <div className="row">
-              <Radio size={16} />
+          <nav>
+            {pages.map((p, i) => (
+              <a
+                key={p}
+                href={"#" + p.toLowerCase()}
+                aria-current={page === i ? "page" : undefined}
+              >
+                {p}
+              </a>
+            ))}
+          </nav>
+          <div className="utilities row">
+            <a className="health" href="#models">
+              <span className={ready ? "online" : ""} />
               {ready
-                ? "System online"
+                ? report.data?.model + " online"
                 : error || report.error
                   ? "Disconnected"
                   : "Connecting"}
-            </div>
-            {report.data && (
-              <>
-                <b>{report.data.model}</b>
-                <small>{report.data.version}</small>
-              </>
-            )}
+            </a>
+            <a
+              className="docs row"
+              href="/docs"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <BookOpen size={16} />
+              API docs
+              <ArrowUpRight size={14} />
+            </a>
           </div>
         </div>
-      </aside>
-      <main>
+      </div>
+      <main className="wrap">
         <header>
           <div>
-            <h1>{page === 0 ? "Risk overview" : pages[page][0]}</h1>
-            <div className="row subtitle">
-              <Database size={14} /> IEEE-CIS replay <span>·</span>{" "}
+            <h1>{page === 0 ? "Risk overview" : pages[page]}</h1>
+            <div className="subtitle row">
+              <Database size={14} />
+              IEEE-CIS replay<span>/</span>
               {overview
-                ? day(overview.end) + " at " + clock(overview.end)
+                ? day(overview.end) + " · " + clock(overview.end)
                 : "Loading…"}
             </div>
           </div>
           <div className="row actions">
             {page === 0 && (
-              <label className="row input range">
-                <CalendarDays size={16} />
-                <select
-                  aria-label="Time range"
-                  value={hours}
-                  onChange={(e) => range(e.target.value)}
-                >
-                  <option value="1">Last hour</option>
-                  <option value="24">Last 24 hours</option>
-                  <option value="168">Last 7 days</option>
-                </select>
-                <ChevronDown size={15} />
-              </label>
+              <div className="range" aria-label="Time range" role="group">
+                {[
+                  ["1", "1H"],
+                  ["24", "24H"],
+                  ["168", "7D"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    aria-pressed={hours === key}
+                    onClick={() => {
+                      range(key);
+                      pin(null);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             )}
             <button
               className="primary"
               disabled={!ready}
               onClick={() => open("")}
             >
-              <Plus size={18} />
+              <Plus size={17} />
               Score transaction
             </button>
           </div>
@@ -151,12 +137,21 @@ function App() {
         )}
         {overview && report.data && (
           <>
-            {page === 0 && <Overview series={overview.series} hours={hours} />}
+            {page === 0 && (
+              <Overview
+                series={overview.series}
+                hours={hours}
+                pinned={interval}
+                pin={pin}
+              />
+            )}
             {page <= 1 && (
               <Transactions
                 key={page}
                 recent={page === 0}
-                start={page === 0 ? overview.series[0].ts : 0}
+                start={page === 0 ? (interval ?? overview.series[0].ts) : 0}
+                end={interval === null ? undefined : interval + step - 1}
+                clear={() => pin(null)}
                 tick={tick}
                 inspect={open}
               />
@@ -171,6 +166,12 @@ function App() {
                 scored={() => refresh((t) => t + 1)}
               />
             )}
+            <footer>
+              <span>Aegis / Risk operations</span>
+              <a href="#models">
+                {report.data.version} <ArrowUpRight size={13} />
+              </a>
+            </footer>
           </>
         )}
       </main>

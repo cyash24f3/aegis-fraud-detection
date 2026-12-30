@@ -12,7 +12,7 @@ make demo
 
 On a clean checkout this retrieves and verifies the labeled CSV, trains six configurations locally, activates the winning eligible model, builds the CPU serving image and seeds an empty PostgreSQL database. Training needs several GB of free memory. Allow space for a 652 MiB CSV, packages and Docker images. Existing active versions and nonempty databases are reused. Run `make data` if restoring a trained bundle without its CSV.
 
-- [Dashboard](http://localhost:8000) — open a transaction for its TreeSHAP drivers. Try **Score transaction** twice using the same entity key to build history.
+- [Dashboard](http://localhost:8000) — choose a time window, switch between transaction count, volume and flagged events, then select a chart interval to filter the ledger. Select **Review** to examine flagged payments and open a row for its TreeSHAP drivers. Try **Score transaction** twice using the same entity key to build history.
 - [FastAPI docs](http://localhost:8000/docs) and [Prometheus](http://localhost:9090) expose the contract and service metrics.
 - [Grafana](http://localhost:3000/d/aegis/aegis-risk-service) uses admin and localdemo by default. Override GRAFANA_PASSWORD and DB_PASSWORD with alphanumeric values in .env before first start. Ports bind to loopback.
 - Start the experiment UI with `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5001`. Open [MLflow](http://localhost:5001) and select ieee-cis.

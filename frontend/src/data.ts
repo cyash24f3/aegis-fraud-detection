@@ -108,6 +108,5 @@ export const dollars = (n: number, d = 2) =>
 export const clock = (ts: number) =>
   new Date(ts * 1000).toISOString().slice(11, 19);
 export const day = (ts: number) => "Day " + Math.floor(ts / 86400);
-export const colors = ["#6253e9", "#f5a436", "#ec5575"];
 export const network = (name: string) =>
   name.replace(/\b\w/g, (v) => v.toUpperCase());
