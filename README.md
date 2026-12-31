@@ -10,7 +10,7 @@ A transaction arrives through Redpanda or HTTP. FastAPI builds strictly causal p
 
 ## Highlights
 
-- **Multi-horizon & cross-entity behavioral features (zero leakage):** Upgraded the deployed online schema from 24 to **52 strictly causal features** (7d/30d entity velocity & spend ratios, burstiness, exact-amount repetition across cards, distinct billing addresses/email domains per card, and distinct cards per address / `(address, email_domain)`), with 100% SQL online/offline parity. On the untouched chronological holdout (88,581 IEEE-CIS transactions), holdout **PR-AUC rose from 0.1564 to 0.2556 (+63.4%)**, ROC-AUC from **0.7898 to 0.8134**, Brier score improved from **0.03164 to 0.02965**, and total cost dropped from **206,040 to 188,140**.
+- **Multi-horizon & cross-entity behavioral features (zero leakage):** Upgraded the deployed online schema from 24 to **52 strictly causal features** (7d/30d entity velocity & spend ratios, burstiness, exact-amount repetition across cards, distinct billing addresses/email domains per card, and distinct cards per address / `(address, email_domain)`), with 100% SQL online/offline parity. On the 88,581-row chronological holdout (IEEE-CIS), holdout **PR-AUC rose from 0.1564 to 0.2556 (+63.4%)**, ROC-AUC from **0.7898 to 0.8134**, Brier score improved from **0.03164 to 0.02965**, and total cost dropped from **206,040 to 188,140**.
 - **Delayed-label backtesting (7d / 14d / 30d rolling + 0–90d chargeback maturity study):** Simulates realistic 30–90 day chargeback arrival delays on IEEE-CIS. Demonstrates both walk-forward daily review queues (Precision@5% rises from **19.98% to 30.66%** at 14d delay and **20.46% to 29.09%** at 30d delay) and why naive right-censored training collapses calibration to **0.02×** at 60–90d delay while maturity-aware gap training maintains **1.07–1.15×** calibration and saves **>100,000** in holdout cost.
 - **Delayed ground-truth feedback API (`/api/feedback`):** Ingests single or batched delayed outcomes (`chargeback`, `analyst_review`, `customer_dispute`, `cleared`) with idempotency, conflict/override protection, and timestamp causality checks; computes realized precision, recall, FPR, cost, arrival-delay cohorts, and daily realized calibration via `GET /api/feedback/metrics` and Prometheus gauges.
 - **Production MLOps stack:** Redpanda at-least-once consumer + dead-letter queue (`transactions.dlq`), PostgreSQL transaction-scoped advisory locks, Redis caching with graceful fallback, native TreeSHAP, MLflow tracking, Evidently drift detection, Prometheus/Grafana, AWS CloudFormation, fault-injection tests, and verified Redpanda load/stress benchmarks.
@@ -73,7 +73,7 @@ Polars reads an explicit allowlist and sorts by `TransactionDT`, then `Transacti
 | First 65% | 383,851 | 13,126 | Fit classifiers and train the PyTorch autoencoder on legitimate events |
 | Next 10% | 59,054 | 2,437 | Fit a sigmoid calibrator per model |
 | Next 10% | 59,054 | 2,017 | Compare models and choose cost thresholds |
-| Final 15% | 88,581 | 3,083 | Report untouched chronological holdout performance |
+| Final 15% | 88,581 | 3,083 | Report chronological holdout performance |
 
 ## Recorded results
 
@@ -89,7 +89,7 @@ Polars reads an explicit allowlist and sorts by `TransactionDT`, then `Transacti
 | XGBoost without history | 18 | .1705 | .1515 | .7693 | 53.03% | 16.16% | .03163 | 213,890 |
 | Autoencoder | 52 | .0499 | .0412 | .5706 | 12.36% | 9.13% | .04678 | 309,220 |
 
-Validation cost selection (`--objective cost`) chose **XGBoost (52f)** (validation cost `125,880` vs `125,945` for LightGBM) with a cost-optimal cutoff of **4.9157%** at 5 units per false alarm and 100 per missed fraud. Adding the 28 multi-horizon and cross-entity features lifted holdout PR-AUC by **+63.4% relative** (`0.1564` → `0.2556`) and reduced holdout cost by **17,900** while catching 119 more frauds with 1,200 fewer false alarms.
+Validation cost selection (`--objective cost`) chose **XGBoost (52f)** (validation cost `125,880` vs `125,945` for LightGBM) with a cost-optimal cutoff of **4.9157%** at 5 units per false alarm and 100 per missed fraud. Adding the 28 multi-horizon and cross-entity features lifted holdout PR-AUC by **+63.4% relative** (`0.1564` → `0.2556`) and reduced holdout cost by **17,900** while catching 119 more frauds with 1,200 fewer false alarms. Because the 28 additional features were engineered after evaluating the 24-feature baseline on this split, the multi-fold walk-forward backtests below (passing all 5/5 folds at 7d/14d and 3/3 folds at 30d) serve as the primary out-of-sample validation.
 
 The [SHAP summary](reports/shap.png) confirms that cross-entity and multi-horizon signals (`card_distinct_addrs_30d`, `addr_distinct_cards_7d`, `amount_distinct_cards_24h`, `amount_gap_hours`, `email_card_density_7d`, `addr_email_distinct_cards_30d`) are among the strongest global drivers. Training asserts exact numerical parity between native XGBoost TreeSHAP and `shap.TreeExplainer`.
 
@@ -99,7 +99,7 @@ Real fraud chargebacks arrive 30–90 days after authorization. Aegis evaluates 
 
 ### 1. Chargeback maturity delay study (0–90 days)
 
-Run `make maturity` to reproduce [reports/maturity.json](reports/maturity.json). Deploying on Day 152 and evaluating on the untouched 88,581-row holdout (3,083 frauds), we compare **maturity-aware gap training** (excluding the immature `[deploy − delay, deploy)` window) against **naive right-censored training** (training up to `deploy` where in-flight chargebacks still appear as `isFraud = 0`):
+Run `make maturity` to reproduce [reports/maturity.json](reports/maturity.json). Deploying on Day 152 and evaluating on the 88,581-row chronological holdout (3,083 frauds), we compare **maturity-aware gap training** (excluding the immature `[deploy − delay, deploy)` window) against **naive right-censored training** (training up to `deploy` where in-flight chargebacks still appear as `isFraud = 0`):
 
 | Chargeback delay | Naive censored frauds | Mature PR-AUC | Naive PR-AUC | Mature cal. ratio | Naive cal. ratio | Mature cost | Naive cost |
 |---:|---:|---:|---:|---:|---:|---:|---:|
